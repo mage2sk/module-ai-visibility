@@ -1,0 +1,135 @@
+<?php
+/**
+ * Copyright © Panth Infotech. All rights reserved.
+ *
+ * Alerts page. Series, bot and source names are stored data: everything is escaped. No JavaScript.
+ *
+ * @var \Panth\AiVisibility\Block\Adminhtml\Alerts $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$presenter = $block->getPresenter();
+$counts = $block->getCounts();
+$open = $block->getOpenAlerts();
+$resolved = $block->getResolvedAlerts();
+$storeId = $block->getStoreId();
+$storeOptions = $block->getStoreOptions();
+$manyStores = $block->hasManyStores();
+$formKey = $block->getFormKey();
+$storeField = $storeId > 0 ? '<input type="hidden" name="store" value="' . (int)$storeId . '"/>' : '';
+?>
+<div class="panth-aiv panth-aiv-alerts">
+    <section class="panth-aiv__kpis panth-aiv__kpis--three" aria-label="<?= $escaper->escapeHtmlAttr(__('Alert counts')) ?>">
+        <div class="panth-aiv__kpi">
+            <span class="panth-aiv__kpi-value<?= (int)$counts['open'] > 0 ? ' panth-aiv__bad' : '' ?>"><?= (int)$counts['open'] ?></span>
+            <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__('Open')) ?></span>
+        </div>
+        <div class="panth-aiv__kpi">
+            <span class="panth-aiv__kpi-value"><?= (int)$counts['acknowledged'] ?></span>
+            <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__('Acknowledged, still unusual')) ?></span>
+        </div>
+        <div class="panth-aiv__kpi">
+            <span class="panth-aiv__kpi-value"><?= (int)$counts['resolved'] ?></span>
+            <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__('Resolved (back to normal)')) ?></span>
+        </div>
+    </section>
+
+    <?php if ($manyStores): ?>
+        <form class="panth-aiv__filters" method="get" action="<?= $escaper->escapeUrl($block->getFilterUrl()) ?>">
+            <div class="panth-aiv__field">
+                <label for="panth-aiv-alert-store"><?= $escaper->escapeHtml(__('Store view')) ?></label>
+                <select id="panth-aiv-alert-store" name="store" class="admin__control-select">
+                    <option value="0"><?= $escaper->escapeHtml(__('All store views')) ?></option>
+                    <?php foreach ($storeOptions as $id => $label): ?>
+                        <option value="<?= (int)$id ?>"<?= $storeId === (int)$id ? ' selected' : '' ?>><?= $escaper->escapeHtml($label) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="panth-aiv__field panth-aiv__field--action">
+                <button type="submit" class="action-secondary"><?= $escaper->escapeHtml(__('Show')) ?></button>
+            </div>
+        </form>
+    <?php endif; ?>
+
+    <section class="panth-aiv__card" aria-labelledby="panth-aiv-alerts-open-title">
+        <h2 id="panth-aiv-alerts-open-title" class="panth-aiv__h"><?= $escaper->escapeHtml(__('Open alerts')) ?></h2>
+        <?php if ($open === []): ?>
+            <?php $reason = $block->getQuietReason(); ?>
+            <p><?= $escaper->escapeHtml($reason !== '' ? $reason : __('Nothing unusual right now.')) ?></p>
+            <p class="panth-aiv__muted"><?= $escaper->escapeHtml(__('Every hour the module compares bot traffic, error shares, response times and AI visits with the normal level learned for that weekday and hour, and opens an alert only for clear changes.')) ?></p>
+        <?php else: ?>
+            <ul class="panth-aiv-alerts__list">
+                <?php foreach ($open as $alert):
+                    $alertId = (int)$alert['alert_id'];
+                    $status = (string)($alert['status'] ?? '');
+                    $feedback = $block->getFeedback($alert);
+                    ?>
+                    <li class="panth-aiv-alerts__item panth-aiv-alerts__item--<?= $escaper->escapeHtmlAttr($status) ?>" id="panth-aiv-alert-<?= (int)$alertId ?>">
+                        <div class="panth-aiv-alerts__head">
+                            <strong class="panth-aiv__label"><?= $escaper->escapeHtml($presenter->alertTitle($alert)) ?></strong>
+                            <span class="panth-aiv-learn__state panth-aiv-learn__state--<?= $escaper->escapeHtmlAttr($status) ?>"><?= $escaper->escapeHtml($presenter->alertStatusLabel($status)) ?></span>
+                        </div>
+                        <p><?= $escaper->escapeHtml($presenter->alertSentence($alert)) ?></p>
+                        <p class="panth-aiv__path"><?= $escaper->escapeHtml(__(
+                            'First seen %1, last seen %2, detected %3 time(s).',
+                            $block->formatUtc($alert['first_at'] ?? null),
+                            $block->formatUtc($alert['last_at'] ?? null),
+                            max(1, (int)($alert['occurrences'] ?? 1))
+                        )) ?><?php if ($manyStores && $block->getStoreLabel((int)($alert['store_id'] ?? 0)) !== ''): ?> <?= $escaper->escapeHtml(__('Store view: %1.', $block->getStoreLabel((int)$alert['store_id']))) ?><?php endif; ?></p>
+                        <div class="panth-aiv-alerts__actions">
+                            <?php if ($block->canAcknowledge($alert)): ?>
+                                <form method="post" action="<?= $escaper->escapeUrl($block->getPostUrl('acknowledge')) ?>">
+                                    <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($formKey) ?>"/>
+                                    <input type="hidden" name="alert_id" value="<?= (int)$alertId ?>"/>
+                                    <?= /* @noEscape */ $storeField ?>
+                                    <button type="submit" class="action-default"><?= $escaper->escapeHtml(__('Acknowledge')) ?></button>
+                                </form>
+                            <?php endif; ?>
+                            <form class="panth-aiv-alerts__feedback" method="post" action="<?= $escaper->escapeUrl($block->getPostUrl('feedback')) ?>">
+                                <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($formKey) ?>"/>
+                                <input type="hidden" name="alert_id" value="<?= (int)$alertId ?>"/>
+                                <?= /* @noEscape */ $storeField ?>
+                                <span class="panth-aiv__muted"><?= $escaper->escapeHtml(__('Was this alert useful?')) ?></span>
+                                <button type="submit" name="value" value="1"
+                                        class="action-default<?= $feedback === 1 ? ' _active' : '' ?>"
+                                        aria-pressed="<?= $feedback === 1 ? 'true' : 'false' ?>"><?= $escaper->escapeHtml(__('Useful')) ?></button>
+                                <button type="submit" name="value" value="-1"
+                                        class="action-default<?= $feedback === -1 ? ' _active' : '' ?>"
+                                        aria-pressed="<?= $feedback === -1 ? 'true' : 'false' ?>"><?= $escaper->escapeHtml(__('Not useful')) ?></button>
+                            </form>
+                        </div>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+            <p class="panth-aiv__muted"><?= $escaper->escapeHtml(__('Acknowledged alerts still close by themselves after three normal hours in a row. "Not useful" makes alerts of this kind for this series less sensitive; "Useful" makes them more sensitive.')) ?></p>
+        <?php endif; ?>
+    </section>
+
+    <section class="panth-aiv__card" aria-labelledby="panth-aiv-alerts-resolved-title">
+        <h2 id="panth-aiv-alerts-resolved-title" class="panth-aiv__h"><?= $escaper->escapeHtml(__('Recently resolved')) ?></h2>
+        <?php if ($resolved === []): ?>
+            <p class="panth-aiv__muted"><?= $escaper->escapeHtml(__('No resolved alerts yet.')) ?></p>
+        <?php else: ?>
+            <table class="data-grid panth-aiv__table">
+                <thead><tr>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Alert')) ?></th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('First seen')) ?></th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Resolved')) ?></th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Feedback')) ?></th>
+                </tr></thead>
+                <tbody>
+                <?php foreach ($resolved as $alert): ?>
+                    <tr>
+                        <td><span class="panth-aiv__label"><?= $escaper->escapeHtml($presenter->alertTitle($alert)) ?></span>
+                            <span class="panth-aiv__path"><?= $escaper->escapeHtml($presenter->alertSentence($alert)) ?></span></td>
+                        <td><?= $escaper->escapeHtml($block->formatUtc($alert['first_at'] ?? null)) ?></td>
+                        <td><?= $escaper->escapeHtml($block->formatUtc($alert['resolved_at'] ?? null)) ?></td>
+                        <td><?= $escaper->escapeHtml($presenter->feedbackLabel($alert['feedback'] ?? null)) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+    </section>
+    <p class="panth-aiv__note"><?= $escaper->escapeHtml(__('Times are UTC. Sensitivity and alert emails are set in the configuration.')) ?>
+        <a href="<?= $escaper->escapeUrl($block->getConfigUrl()) ?>"><?= $escaper->escapeHtml(__('Open configuration')) ?></a></p>
+</div>

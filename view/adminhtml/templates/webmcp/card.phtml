@@ -1,0 +1,115 @@
+<?php
+/**
+ * Copyright © Panth Infotech. All rights reserved.
+ *
+ * "Browser agents (WebMCP)" dashboard card (1.3, experimental). Follows the dashboard date range, store view
+ * and "include simulated" filters. Webmcp orders stay a separate channel: never added to confirmed AI
+ * referral or probable AI figures. No JavaScript, no external assets.
+ *
+ * @var \Panth\AiVisibility\Block\Adminhtml\WebmcpCard $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+?>
+<?php if ($block->isVisible()): ?>
+    <?php
+    $isOn = $block->isOn();
+    $tracking = $block->isTracking();
+    $active = $block->hasActivity();
+    $totals = $block->getTotals();
+    $orders = $block->getOrderTotals();
+    $toolRows = $block->getToolRows();
+    $toolLabels = $block->getEnabledToolLabels();
+    ?>
+    <section class="panth-aiv__card panth-aiv-webmcp" aria-labelledby="panth-aiv-webmcp-title">
+        <div class="panth-aiv-webmcp__head">
+            <h2 id="panth-aiv-webmcp-title" class="panth-aiv__h"><?= $escaper->escapeHtml(__('Browser agents (WebMCP)')) ?></h2>
+            <span class="panth-aiv-learn__state panth-aiv-learn__state--<?= $escaper->escapeHtmlAttr($isOn ? 'active' : 'off') ?>"><?= $escaper->escapeHtml($isOn ? __('On') : __('Off')) ?></span>
+        </div>
+        <p class="panth-aiv__muted"><?= $escaper->escapeHtml(__('%1. Experimental: browser AI agents can use shop tools the store page registers through WebMCP.', $block->getRangeLabel())) ?>
+            <?php if ($block->hasManyStores() && $block->getStoreLabel($block->getStoreId()) !== ''): ?>
+                <?= $escaper->escapeHtml(__('Store view: %1.', $block->getStoreLabel($block->getStoreId()))) ?>
+            <?php endif; ?>
+        </p>
+        <?php if ($block->needsCollector()): ?>
+            <p class="panth-aiv-learn__notice"><?= $escaper->escapeHtml(__('WebMCP is switched on but needs Track Visits from AI Assistants (and the module switched on): the shop tools load through the visit collector, so no tools are offered now.')) ?></p>
+        <?php endif; ?>
+        <?php if ($isOn): ?>
+            <p class="panth-aiv-webmcp__status"><?= $escaper->escapeHtml(__('Tools offered: %1.', implode(', ', $toolLabels))) ?>
+                <?php if ($block->isAddToCartOn()): ?>
+                    <?= $escaper->escapeHtml(__('Add to cart is on: agents can put products in the shopper\'s own cart, never check out.')) ?>
+                <?php else: ?>
+                    <?= $escaper->escapeHtml(__('Add to cart is off (read-only tools only).')) ?>
+                <?php endif; ?>
+            </p>
+            <?php if (!$tracking): ?>
+                <p class="panth-aiv-learn__notice"><?= $escaper->escapeHtml(__('Counting is switched off: tool calls, agent sessions and WebMCP orders are not recorded.')) ?></p>
+            <?php endif; ?>
+        <?php endif; ?>
+
+        <?php if ($active): ?>
+            <?php if (!$isOn): ?>
+                <p class="panth-aiv-learn__notice"><?= $escaper->escapeHtml(__('Switched off now. The figures below are from when the tools were offered.')) ?></p>
+            <?php endif; ?>
+            <div class="panth-aiv__kpis panth-aiv__kpis--three panth-aiv-webmcp__kpis">
+                <div class="panth-aiv__kpi">
+                    <span class="panth-aiv__kpi-value"><?= $escaper->escapeHtml($block->formatNumber($totals['calls'])) ?></span>
+                    <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__('Tool calls')) ?></span>
+                </div>
+                <div class="panth-aiv__kpi">
+                    <span class="panth-aiv__kpi-value"><?= $escaper->escapeHtml($block->formatPercent((float)$totals['error_share'])) ?></span>
+                    <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml($totals['errors'] === 1 ? __('Error share of read tools (%1 failed call)', $block->formatNumber($totals['errors'])) : __('Error share of read tools (%1 failed calls)', $block->formatNumber($totals['errors']))) ?></span>
+                </div>
+                <div class="panth-aiv__kpi">
+                    <span class="panth-aiv__kpi-value"><?= $escaper->escapeHtml($block->formatNumber($totals['sessions'])) ?></span>
+                    <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__('Agent sessions')) ?></span>
+                </div>
+                <div class="panth-aiv__kpi">
+                    <span class="panth-aiv__kpi-value"><?= $escaper->escapeHtml($block->formatNumber($totals['add_to_cart'])) ?></span>
+                    <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__('Added to cart by agents (%1 not added)', $block->formatNumber($totals['not_added']))) ?></span>
+                </div>
+                <div class="panth-aiv__kpi">
+                    <span class="panth-aiv__kpi-value"><?= $escaper->escapeHtml($block->formatNumber($orders['orders'])) ?></span>
+                    <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__('Orders (channel WebMCP)')) ?></span>
+                </div>
+                <div class="panth-aiv__kpi">
+                    <span class="panth-aiv__kpi-value"><?= $escaper->escapeHtml($block->formatMoney((float)$orders['revenue'])) ?></span>
+                    <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__('Revenue (channel WebMCP)')) ?></span>
+                </div>
+            </div>
+            <?php if ($toolRows !== []): ?>
+                <table class="data-grid panth-aiv__table">
+                    <thead><tr>
+                        <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Tool')) ?></th>
+                        <th class="data-grid-th panth-aiv__num" scope="col"><?= $escaper->escapeHtml(__('Calls')) ?></th>
+                        <th class="data-grid-th panth-aiv__num" scope="col"><?= $escaper->escapeHtml(__('Errors / not added')) ?></th>
+                        <th class="data-grid-th panth-aiv__num" scope="col"><?= $escaper->escapeHtml(__('Sessions started')) ?></th>
+                    </tr></thead>
+                    <tbody>
+                    <?php foreach ($toolRows as $row): ?>
+                        <tr>
+                            <td><span class="panth-aiv__label"><?= $escaper->escapeHtml($row['label']) ?></span>
+                                <?php if ($row['label'] !== $row['tool']): ?><span class="panth-aiv__path"><?= $escaper->escapeHtml($row['tool']) ?></span><?php endif; ?></td>
+                            <td class="panth-aiv__num"><?= $escaper->escapeHtml($block->formatNumber($row['calls'])) ?></td>
+                            <td class="panth-aiv__num"><?= $escaper->escapeHtml($block->isAddToCartRow($row) ? __('Added: %1, not added: %2', $block->formatNumber($row['calls'] - $row['errors']), $block->formatNumber($row['errors'])) : __('%1 (%2)', $block->formatNumber($row['errors']), $block->formatPercent((float)$row['error_share']))) ?></td>
+                            <td class="panth-aiv__num"><?= $escaper->escapeHtml($block->formatNumber($row['sessions'])) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            <?php endif; ?>
+            <p class="panth-aiv__path"><?= $escaper->escapeHtml(__('WebMCP orders are a channel of their own: they are never added to confirmed AI referral orders or probable AI orders.')) ?></p>
+        <?php elseif ($isOn): ?>
+            <p class="panth-aiv-learn__text"><?= $escaper->escapeHtml(__('No tool calls in this date range. Only browsers with WebMCP can use the tools: today Chrome with WebMCP turned on through the developer flag or an origin trial token for your domain.')) ?></p>
+        <?php else: ?>
+            <div class="panth-aiv-webmcp__empty">
+                <p class="panth-aiv-learn__text"><?= $escaper->escapeHtml(__('This feature is experimental and switched off by default. Nothing changes for shoppers while it is off.')) ?></p>
+                <p class="panth-aiv-learn__text"><?= $escaper->escapeHtml(__('When switched on, the store page offers shop tools (search products, product details, show cart; add to cart only if you select it) to browser AI agents through WebMCP, and this card counts tool calls, agent sessions, add-to-carts and orders.')) ?></p>
+                <p class="panth-aiv__path"><?= $escaper->escapeHtml(__('Supported browsers: Chrome with WebMCP turned on through the developer flag (enable-webmcp-testing) or an origin trial token for your domain. Browsers without WebMCP download nothing.')) ?></p>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($block->canConfigure()): ?>
+            <p class="panth-aiv-webmcp__config"><a href="<?= $escaper->escapeUrl($block->getConfigUrl()) ?>"><?= $escaper->escapeHtml(__('Open the WebMCP configuration')) ?></a></p>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>

@@ -1,0 +1,14 @@
+<?php
+/**
+ * Copyright © Panth Infotech. All rights reserved.
+ *
+ * Chrome origin trial token for WebMCP (public, same for every visitor).
+ *
+ * @var \Panth\AiVisibility\Block\OriginTrial $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$token = $block->getToken();
+?>
+<?php if ($token !== ''): ?>
+    <meta http-equiv="origin-trial" content="<?= $escaper->escapeHtmlAttr($token) ?>"/>
+<?php endif; ?>

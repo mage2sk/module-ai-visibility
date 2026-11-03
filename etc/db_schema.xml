@@ -1,0 +1,805 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Panth Infotech. All rights reserved.
+ *
+ * Raw tables (pruned by the retention cron):
+ *   - panth_aiv_hit       : one row per AI crawler / bot candidate request
+ *   - panth_aiv_visit     : one row per shopper arriving from an AI assistant
+ *   - panth_aiv_landing   : sampled no-referrer deep landings
+ * Daily tables (rebuilt idempotently per UTC day by the rollup):
+ *   - panth_aiv_crawl_daily, panth_aiv_path_daily, panth_aiv_visit_daily
+ *   - panth_aiv_entity_daily : crawler hits of every resolved product / category (no top-N cap)
+ *   - panth_aiv_overflow_daily holds hits above the raw daily cap
+ *   - panth_aiv_overflow_hourly holds the same hits per UTC hour (hourly series and alerts, 1.2)
+ * Discovery / admin state:
+ *   - panth_aiv_candidate, panth_aiv_rule, panth_aiv_health
+ * Plumbing:
+ *   - panth_aiv_counter, panth_aiv_rate_limit, panth_aiv_import_state
+ * Orders:
+ *   - panth_aiv_order (1:1 with sales_order, removed with the order)
+ * Recommend and verify (1.1):
+ *   - panth_aiv_recommendation : ranked fix recommendations (upsert by fingerprint)
+ *   - panth_aiv_action         : fixes the merchant applied (rec_id set to NULL when the recommendation goes)
+ *   - panth_aiv_impact         : measured effect per action (removed with the action)
+ * Learn (1.2):
+ *   - panth_aiv_hourly         : hourly series (bot hits, categories, sources, errors, speed, visits), 70 days
+ *   - panth_aiv_model          : versioned learned models (baselines, hidden, readiness, effectiveness)
+ *   - panth_aiv_baseline       : normal level per series, ISO weekday and hour
+ *   - panth_aiv_series_tuning  : alert sensitivity per series and alert type (merchant feedback)
+ *   - panth_aiv_alert          : anomaly alerts (one open alert per store, series and type)
+ *   - panth_aiv_estimate_daily : estimated hidden (referrer-less) AI visits per day, kept apart from confirmed visits
+ *   - panth_aiv_product_score  : AI readiness score per product
+ *   - panth_aiv_ip_range       : published IP ranges of AI bots (only filled when IP verification is enabled)
+ *
+ * Every table is utf8mb4 (4-byte characters in paths and User-Agents are stored as sent).
+ * Every datetime is stored in UTC. is_simulated = 1 marks rows written by
+ * panth:aivisibility:simulate so they can be filtered out or purged.
+ */
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+
+    <table name="panth_aiv_hit" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - raw AI crawler hits">
+        <column xsi:type="bigint" name="hit_id" unsigned="true" nullable="false" identity="true" comment="Hit ID"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="Request time (UTC)"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="bot_code" nullable="false" length="64"
+                comment="Catalogue or rule bot code, or cand:ID for a discovery candidate"/>
+        <column xsi:type="varchar" name="category" nullable="false" length="16"
+                comment="training | search | live | other | unknown"/>
+        <column xsi:type="varchar" name="path" nullable="false" length="512" comment="URL path without query"/>
+        <column xsi:type="varchar" name="path_hash" nullable="false" length="40" comment="SHA-1 of path"/>
+        <column xsi:type="boolean" name="has_query" nullable="false" default="false" comment="Request had a query string"/>
+        <column xsi:type="smallint" name="status" unsigned="true" nullable="false" default="0"
+                comment="HTTP status code, 0 when unknown"/>
+        <column xsi:type="int" name="duration_ms" unsigned="true" nullable="false" default="0"
+                comment="Response time in milliseconds"/>
+        <column xsi:type="varchar" name="origin" nullable="false" length="8" default="php" comment="php | log | sim"/>
+        <column xsi:type="boolean" name="verified" nullable="true"
+                comment="Bot IP checked against the published list: NULL not checked, 1 in list, 0 not in list"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="hit_id"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_HIT_CREATED_AT" indexType="btree">
+            <column name="created_at"/>
+        </index>
+        <index referenceId="PANTH_AIV_HIT_BOT_CODE_CREATED_AT" indexType="btree">
+            <column name="bot_code"/>
+            <column name="created_at"/>
+        </index>
+        <index referenceId="PANTH_AIV_HIT_PATH_HASH_CREATED_AT" indexType="btree">
+            <column name="path_hash"/>
+            <column name="created_at"/>
+        </index>
+        <index referenceId="PANTH_AIV_HIT_STORE_ID_CREATED_AT" indexType="btree">
+            <column name="store_id"/>
+            <column name="created_at"/>
+        </index>
+        <index referenceId="PANTH_AIV_HIT_CATEGORY_CREATED_AT" indexType="btree">
+            <column name="category"/>
+            <column name="created_at"/>
+        </index>
+        <index referenceId="PANTH_AIV_HIT_STATUS_CREATED_AT" indexType="btree">
+            <column name="status"/>
+            <column name="created_at"/>
+        </index>
+        <index referenceId="PANTH_AIV_HIT_IS_SIMULATED_CREATED_AT" indexType="btree">
+            <column name="is_simulated"/>
+            <column name="created_at"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_overflow_daily" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - hits above the raw daily cap">
+        <column xsi:type="date" name="day" nullable="false" comment="UTC day"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="bot_code" nullable="false" length="64" comment="Bot code"/>
+        <column xsi:type="varchar" name="category" nullable="false" length="16" comment="Bot category"/>
+        <column xsi:type="smallint" name="status_class" unsigned="true" nullable="false" default="0"
+                comment="floor(status / 100): 2, 3, 4, 5, or 0 when unknown"/>
+        <column xsi:type="int" name="hits" unsigned="true" nullable="false" default="0" comment="Hits"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="day"/>
+            <column name="store_id"/>
+            <column name="bot_code"/>
+            <column name="status_class"/>
+            <column name="is_simulated"/>
+        </constraint>
+    </table>
+
+    <table name="panth_aiv_overflow_hourly" resource="default" engine="innodb" charset="utf8mb4"
+           collation="utf8mb4_general_ci" comment="Panth AI Visibility - hits above the raw daily cap per hour">
+        <column xsi:type="datetime" name="hour" nullable="false" comment="UTC hour start"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="bot_code" nullable="false" length="64" comment="Bot code"/>
+        <column xsi:type="varchar" name="category" nullable="false" length="16" comment="Bot category"/>
+        <column xsi:type="smallint" name="status_class" unsigned="true" nullable="false" default="0"
+                comment="floor(status / 100): 2, 3, 4, 5, or 0 when unknown"/>
+        <column xsi:type="int" name="hits" unsigned="true" nullable="false" default="0" comment="Hits"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="hour"/>
+            <column name="store_id"/>
+            <column name="bot_code"/>
+            <column name="status_class"/>
+            <column name="is_simulated"/>
+        </constraint>
+    </table>
+
+    <table name="panth_aiv_counter" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - per-day counters (raw hit cap)">
+        <column xsi:type="varchar" name="counter_key" nullable="false" length="64" comment="Counter key"/>
+        <column xsi:type="date" name="day" nullable="false" comment="UTC day"/>
+        <column xsi:type="int" name="value" unsigned="true" nullable="false" default="0" comment="Counter value"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="counter_key"/>
+            <column name="day"/>
+        </constraint>
+    </table>
+
+    <table name="panth_aiv_crawl_daily" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - crawler hits per day, bot and page type">
+        <column xsi:type="date" name="day" nullable="false" comment="UTC day"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="bot_code" nullable="false" length="64" comment="Bot code"/>
+        <column xsi:type="varchar" name="category" nullable="false" length="16" comment="Bot category"/>
+        <column xsi:type="varchar" name="page_type" nullable="false" length="16"
+                comment="home | llms | robots | sitemap | search | product | category | cms | other"/>
+        <column xsi:type="int" name="hits" unsigned="true" nullable="false" default="0" comment="Hits"/>
+        <column xsi:type="int" name="s2xx" unsigned="true" nullable="false" default="0" comment="2xx responses"/>
+        <column xsi:type="int" name="s3xx" unsigned="true" nullable="false" default="0" comment="3xx responses"/>
+        <column xsi:type="int" name="s4xx" unsigned="true" nullable="false" default="0" comment="4xx responses"/>
+        <column xsi:type="int" name="s5xx" unsigned="true" nullable="false" default="0" comment="5xx responses"/>
+        <column xsi:type="bigint" name="total_ms" unsigned="true" nullable="false" default="0"
+                comment="Sum of response times in milliseconds"/>
+        <column xsi:type="int" name="max_ms" unsigned="true" nullable="false" default="0"
+                comment="Slowest response in milliseconds"/>
+        <column xsi:type="int" name="timed_hits" unsigned="true" nullable="true"
+                comment="Hits with a measured response time (NULL on days rolled up before 1.1)"/>
+        <column xsi:type="int" name="query_hits" unsigned="true" nullable="true"
+                comment="Raw hits with a query string (NULL on days rolled up before 1.1)"/>
+        <column xsi:type="int" name="canonical_hits" unsigned="true" nullable="true"
+                comment="Raw hits without a query string (NULL on days rolled up before 1.1)"/>
+        <column xsi:type="int" name="checked_hits" unsigned="true" nullable="true"
+                comment="Hits whose IP was checked against the published list (NULL when no hit was checked)"/>
+        <column xsi:type="int" name="unverified_hits" unsigned="true" nullable="true"
+                comment="Checked hits whose IP is not in the published list (NULL when no hit was checked)"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="day"/>
+            <column name="store_id"/>
+            <column name="bot_code"/>
+            <column name="page_type"/>
+            <column name="is_simulated"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_CRAWL_DAILY_DAY" indexType="btree">
+            <column name="day"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_path_daily" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - top crawled paths per day and category, plus every path with errors or slow answers">
+        <column xsi:type="date" name="day" nullable="false" comment="UTC day"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="category" nullable="false" length="16" comment="Bot category"/>
+        <column xsi:type="varchar" name="path_hash" nullable="false" length="40" comment="SHA-1 of path"/>
+        <column xsi:type="varchar" name="path" nullable="false" length="512" comment="URL path"/>
+        <column xsi:type="varchar" name="entity_type" nullable="true" length="16" comment="product | category | cms"/>
+        <column xsi:type="int" name="entity_id" unsigned="true" nullable="true" comment="Resolved entity ID"/>
+        <column xsi:type="int" name="hits" unsigned="true" nullable="false" default="0" comment="Hits"/>
+        <column xsi:type="int" name="s4xx" unsigned="true" nullable="false" default="0" comment="4xx answers"/>
+        <column xsi:type="int" name="s5xx" unsigned="true" nullable="false" default="0" comment="5xx answers"/>
+        <column xsi:type="bigint" name="total_ms" unsigned="true" nullable="false" default="0"
+                comment="Sum of response times (ms) of timed hits"/>
+        <column xsi:type="int" name="timed_hits" unsigned="true" nullable="false" default="0"
+                comment="Hits with a measured response time"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="day"/>
+            <column name="store_id"/>
+            <column name="category"/>
+            <column name="path_hash"/>
+            <column name="is_simulated"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_PATH_DAILY_ENTITY_TYPE_ENTITY_ID_DAY" indexType="btree">
+            <column name="entity_type"/>
+            <column name="entity_id"/>
+            <column name="day"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_entity_daily" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - crawler hits per product or category, day and category (all entities)">
+        <column xsi:type="date" name="day" nullable="false" comment="UTC day"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="category" nullable="false" length="16" comment="Bot category"/>
+        <column xsi:type="varchar" name="entity_type" nullable="false" length="16" comment="product | category"/>
+        <column xsi:type="int" name="entity_id" unsigned="true" nullable="false" comment="Entity ID"/>
+        <column xsi:type="int" name="hits" unsigned="true" nullable="false" default="0" comment="Hits"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="day"/>
+            <column name="store_id"/>
+            <column name="category"/>
+            <column name="entity_type"/>
+            <column name="entity_id"/>
+            <column name="is_simulated"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_ENTITY_DAILY_ENTITY_TYPE_ENTITY_ID_DAY" indexType="btree">
+            <column name="entity_type"/>
+            <column name="entity_id"/>
+            <column name="day"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_visit" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - raw visits from AI assistants">
+        <column xsi:type="bigint" name="visit_id" unsigned="true" nullable="false" identity="true" comment="Visit ID"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="Visit time (UTC)"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="source_code" nullable="false" length="64"
+                comment="Catalogue or rule source code, or cand:ID for a discovery candidate"/>
+        <column xsi:type="varchar" name="medium" nullable="false" length="8" default="referrer" comment="referrer | utm"/>
+        <column xsi:type="varchar" name="referrer_host" nullable="true" length="255" comment="Referrer host name only"/>
+        <column xsi:type="varchar" name="landing_path" nullable="false" length="512" comment="Landing URL path without query"/>
+        <column xsi:type="varchar" name="path_hash" nullable="false" length="40" comment="SHA-1 of landing_path"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="visit_id"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_VISIT_CREATED_AT" indexType="btree">
+            <column name="created_at"/>
+        </index>
+        <index referenceId="PANTH_AIV_VISIT_PATH_HASH_CREATED_AT" indexType="btree">
+            <column name="path_hash"/>
+            <column name="created_at"/>
+        </index>
+        <index referenceId="PANTH_AIV_VISIT_SOURCE_CODE_CREATED_AT" indexType="btree">
+            <column name="source_code"/>
+            <column name="created_at"/>
+        </index>
+        <index referenceId="PANTH_AIV_VISIT_IS_SIMULATED_CREATED_AT" indexType="btree">
+            <column name="is_simulated"/>
+            <column name="created_at"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_visit_daily" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - AI visits per day, source and page type">
+        <column xsi:type="date" name="day" nullable="false" comment="UTC day"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="source_code" nullable="false" length="64" comment="Source code"/>
+        <column xsi:type="varchar" name="page_type" nullable="false" length="16" comment="Landing page type"/>
+        <column xsi:type="int" name="visits" unsigned="true" nullable="false" default="0" comment="Visits"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="day"/>
+            <column name="store_id"/>
+            <column name="source_code"/>
+            <column name="page_type"/>
+            <column name="is_simulated"/>
+        </constraint>
+    </table>
+
+    <table name="panth_aiv_visit_path_daily" resource="default" engine="innodb" charset="utf8mb4"
+           collation="utf8mb4_general_ci" comment="Panth AI Visibility - AI visits per day and landing path (uncapped)">
+        <column xsi:type="date" name="day" nullable="false" comment="UTC day"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="path_hash" nullable="false" length="40" comment="SHA-1 of the landing path"/>
+        <column xsi:type="varchar" name="path" nullable="false" length="512" comment="Landing URL path"/>
+        <column xsi:type="varchar" name="entity_type" nullable="true" length="16" comment="product | category | cms"/>
+        <column xsi:type="int" name="entity_id" unsigned="true" nullable="true" comment="Resolved entity ID"/>
+        <column xsi:type="int" name="visits" unsigned="true" nullable="false" default="0" comment="Visits"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="day"/>
+            <column name="store_id"/>
+            <column name="path_hash"/>
+            <column name="is_simulated"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_VISIT_PATH_DAILY_ENTITY_TYPE_ENTITY_ID_DAY" indexType="btree">
+            <column name="entity_type"/>
+            <column name="entity_id"/>
+            <column name="day"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_landing" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - sampled direct (no referrer) deep landings">
+        <column xsi:type="bigint" name="landing_id" unsigned="true" nullable="false" identity="true" comment="Landing ID"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="Landing time (UTC)"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="path" nullable="false" length="512" comment="Landing URL path without query"/>
+        <column xsi:type="varchar" name="path_hash" nullable="false" length="40" comment="SHA-1 of path"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="landing_id"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_LANDING_PATH_HASH_CREATED_AT" indexType="btree">
+            <column name="path_hash"/>
+            <column name="created_at"/>
+        </index>
+        <index referenceId="PANTH_AIV_LANDING_CREATED_AT" indexType="btree">
+            <column name="created_at"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_order" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - AI attribution per order">
+        <column xsi:type="int" name="order_id" unsigned="true" nullable="false" comment="sales_order.entity_id"/>
+        <column xsi:type="varchar" name="channel" nullable="false" length="16" default="referral"
+                comment="referral | probable_ai | webmcp | agent_checkout"/>
+        <column xsi:type="varchar" name="first_source" nullable="false" length="64" comment="First-touch source code"/>
+        <column xsi:type="datetime" name="first_at" nullable="false" comment="First touch (UTC)"/>
+        <column xsi:type="varchar" name="last_source" nullable="false" length="64" comment="Last-touch source code"/>
+        <column xsi:type="datetime" name="last_at" nullable="false" comment="Last touch (UTC)"/>
+        <column xsi:type="varchar" name="landing_path" nullable="true" length="512" comment="Landing path of the last touch"/>
+        <column xsi:type="decimal" name="probability" scale="4" precision="5" unsigned="false" nullable="true"
+                comment="Attribution probability (0-1) for non-referral channels"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="Row created (UTC)"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="order_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="PANTH_AIV_ORDER_ORDER_ID_SALES_ORDER_ENTITY_ID"
+                    table="panth_aiv_order" column="order_id"
+                    referenceTable="sales_order" referenceColumn="entity_id"
+                    onDelete="CASCADE"/>
+        <index referenceId="PANTH_AIV_ORDER_FIRST_SOURCE" indexType="btree">
+            <column name="first_source"/>
+        </index>
+        <index referenceId="PANTH_AIV_ORDER_LAST_SOURCE" indexType="btree">
+            <column name="last_source"/>
+        </index>
+        <index referenceId="PANTH_AIV_ORDER_CREATED_AT" indexType="btree">
+            <column name="created_at"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_candidate" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - discovery candidates (unknown bots and sources)">
+        <column xsi:type="int" name="candidate_id" unsigned="true" nullable="false" identity="true" comment="Candidate ID"/>
+        <column xsi:type="varchar" name="type" nullable="false" length="8" comment="bot | source"/>
+        <column xsi:type="varchar" name="key_hash" nullable="false" length="40" comment="SHA-1 of the normalised key"/>
+        <column xsi:type="varchar" name="key_value" nullable="false" length="512"
+                comment="User-Agent, or host:NAME / utm:VALUE for sources"/>
+        <column xsi:type="datetime" name="first_seen" nullable="false" comment="First seen (UTC)"/>
+        <column xsi:type="datetime" name="last_seen" nullable="false" comment="Last seen (UTC)"/>
+        <column xsi:type="int" name="hits" unsigned="true" nullable="false" default="0" comment="Requests or visits"/>
+        <column xsi:type="int" name="llms_fetches" unsigned="true" nullable="false" default="0" comment="Fetches of /llms.txt"/>
+        <column xsi:type="int" name="robots_fetches" unsigned="true" nullable="false" default="0" comment="Fetches of /robots.txt"/>
+        <column xsi:type="int" name="evidence" unsigned="true" nullable="false" default="0"
+                comment="Visits shortly after a live-answer bot fetched the same page"/>
+        <column xsi:type="varchar" name="status" nullable="false" length="16" default="new"
+                comment="new | confirmed | not_ai | ignored"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="candidate_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="PANTH_AIV_CANDIDATE_TYPE_KEY_HASH">
+            <column name="type"/>
+            <column name="key_hash"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_CANDIDATE_STATUS" indexType="btree">
+            <column name="status"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_rule" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - bots and sources confirmed in Discovery">
+        <column xsi:type="int" name="rule_id" unsigned="true" nullable="false" identity="true" comment="Rule ID"/>
+        <column xsi:type="varchar" name="type" nullable="false" length="8" comment="bot | source"/>
+        <column xsi:type="varchar" name="code" nullable="false" length="64" comment="Unique code per type"/>
+        <column xsi:type="varchar" name="name" nullable="false" length="128" comment="Display name"/>
+        <column xsi:type="varchar" name="match_on" nullable="false" length="8" comment="ua | host | utm"/>
+        <column xsi:type="varchar" name="pattern" nullable="false" length="512"
+                comment="User-Agent token, host or utm_source value"/>
+        <column xsi:type="varchar" name="category" nullable="true" length="16" comment="Bot category"/>
+        <column xsi:type="varchar" name="company" nullable="true" length="64" comment="Bot operator"/>
+        <column xsi:type="int" name="candidate_id" unsigned="true" nullable="true" comment="Discovery candidate the rule was confirmed from"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="Created (UTC)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="rule_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="PANTH_AIV_RULE_TYPE_CODE">
+            <column name="type"/>
+            <column name="code"/>
+        </constraint>
+    </table>
+
+    <table name="panth_aiv_health" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - latest data-health check results">
+        <column xsi:type="varchar" name="check_code" nullable="false" length="64" comment="Check code"/>
+        <column xsi:type="varchar" name="status" nullable="false" length="8" comment="ok | warn | error | unknown"/>
+        <column xsi:type="varchar" name="message" nullable="false" length="512" comment="Summary message"/>
+        <column xsi:type="text" name="details" nullable="true" comment="JSON details"/>
+        <column xsi:type="datetime" name="checked_at" nullable="false" comment="Checked (UTC)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="check_code"/>
+        </constraint>
+    </table>
+
+    <table name="panth_aiv_rate_limit" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - storefront collector rate limit counters">
+        <column xsi:type="varchar" name="bucket" nullable="false" length="96" comment="Counter key and minute"/>
+        <column xsi:type="int" name="hits" unsigned="true" nullable="false" default="0" comment="Requests counted"/>
+        <column xsi:type="int" name="expires_at" unsigned="true" nullable="false" default="0"
+                comment="Unix time after which the row can be deleted"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="bucket"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_RATE_LIMIT_EXPIRES_AT" indexType="btree">
+            <column name="expires_at"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_import_state" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - access log import position per file">
+        <column xsi:type="varchar" name="file_key" nullable="false" length="40" comment="SHA-1 of the file path"/>
+        <column xsi:type="varchar" name="path" nullable="false" length="1024" comment="Absolute file path"/>
+        <column xsi:type="bigint" name="inode" unsigned="true" nullable="false" default="0" comment="File inode"/>
+        <column xsi:type="bigint" name="byte_offset" unsigned="true" nullable="false" default="0"
+                comment="Byte position already read"/>
+        <column xsi:type="datetime" name="updated_at" nullable="false" comment="Last import run (UTC)"/>
+        <column xsi:type="varchar" name="head_hash" nullable="true" length="40"
+                comment="SHA-1 of the first bytes of the file (detects a file truncated and refilled in place)"/>
+        <column xsi:type="int" name="fail_count" unsigned="true" nullable="false" default="0"
+                comment="Failed attempts on the line at byte_offset"/>
+        <column xsi:type="varchar" name="last_error" nullable="true" length="512" comment="Error of the last run"/>
+        <column xsi:type="datetime" name="last_error_at" nullable="true" comment="Time of the last error (UTC)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="file_key"/>
+        </constraint>
+    </table>
+    <table name="panth_aiv_recommendation" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - ranked fix recommendations">
+        <column xsi:type="int" name="rec_id" unsigned="true" nullable="false" identity="true" comment="Recommendation ID"/>
+        <column xsi:type="varchar" name="fingerprint" nullable="false" length="40"
+                comment="SHA-1 of rule_code|store_id|subject_ref"/>
+        <column xsi:type="varchar" name="rule_code" nullable="false" length="32" comment="Rule code"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="subject_type" nullable="false" length="16" default="site"
+                comment="site | bot | path | product | category | source"/>
+        <column xsi:type="varchar" name="subject_ref" nullable="false" length="512"
+                comment="site, bot code, path, entity ID or source code"/>
+        <column xsi:type="varchar" name="title" nullable="false" length="255" comment="One-line summary"/>
+        <column xsi:type="text" name="evidence" nullable="true" comment="Evidence JSON (incl. subjects)"/>
+        <column xsi:type="int" name="affected_count" unsigned="true" nullable="false" default="0"
+                comment="Events or items behind the finding"/>
+        <column xsi:type="int" name="impact_score" unsigned="true" nullable="false" default="0" comment="Impact 0-100"/>
+        <column xsi:type="varchar" name="metric" nullable="false" length="32" comment="Metric used to verify a fix"/>
+        <column xsi:type="varchar" name="status" nullable="false" length="16" default="open"
+                comment="open | applied | dismissed | resolved"/>
+        <column xsi:type="smallint" name="feedback" unsigned="false" nullable="true"
+                comment="1 useful, -1 not useful, NULL none"/>
+        <column xsi:type="datetime" name="feedback_at" nullable="true"
+                comment="When the feedback was given (UTC), starts its 30-day ranking window"/>
+        <column xsi:type="datetime" name="first_seen_at" nullable="false" comment="First found (UTC)"/>
+        <column xsi:type="datetime" name="last_seen_at" nullable="false" comment="Last found (UTC)"/>
+        <column xsi:type="datetime" name="status_changed_at" nullable="true" comment="Last status change (UTC)"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="rec_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="PANTH_AIV_RECOMMENDATION_FINGERPRINT">
+            <column name="fingerprint"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_RECOMMENDATION_STATUS_STORE_ID" indexType="btree">
+            <column name="status"/>
+            <column name="store_id"/>
+        </index>
+        <index referenceId="PANTH_AIV_RECOMMENDATION_RULE_CODE" indexType="btree">
+            <column name="rule_code"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_action" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - fixes the merchant applied">
+        <column xsi:type="int" name="action_id" unsigned="true" nullable="false" identity="true" comment="Action ID"/>
+        <column xsi:type="int" name="rec_id" unsigned="true" nullable="true"
+                comment="Recommendation ID (NULL once the recommendation is deleted)"/>
+        <column xsi:type="varchar" name="rule_code" nullable="false" length="32" comment="Rule code"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="metric" nullable="false" length="32" comment="Metric used to verify the fix"/>
+        <column xsi:type="text" name="subjects" nullable="true" comment="JSON list of affected subject refs"/>
+        <column xsi:type="varchar" name="note" nullable="true" length="512" comment="Merchant note"/>
+        <column xsi:type="varchar" name="applied_by" nullable="true" length="64" comment="Admin username, NULL for CLI"/>
+        <column xsi:type="datetime" name="applied_at" nullable="false" comment="Applied (UTC)"/>
+        <column xsi:type="datetime" name="undone_at" nullable="true" comment="Undone (UTC)"/>
+        <column xsi:type="date" name="verify_after" nullable="false"
+                comment="First UTC day the fix can be verified (applied day + window + 1)"/>
+        <column xsi:type="varchar" name="status" nullable="false" length="16" default="pending"
+                comment="pending | verified | insufficient | undone"/>
+        <column xsi:type="varchar" name="origin" nullable="false" length="8" default="manual" comment="manual | auto"/>
+        <column xsi:type="text" name="auto_payload" nullable="true"
+                comment="JSON of what an auto-action created (used by undo)"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="action_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="PANTH_AIV_ACTION_REC_ID_PANTH_AIV_RECOMMENDATION_REC_ID"
+                    table="panth_aiv_action" column="rec_id"
+                    referenceTable="panth_aiv_recommendation" referenceColumn="rec_id" onDelete="SET NULL"/>
+        <index referenceId="PANTH_AIV_ACTION_STATUS_VERIFY_AFTER" indexType="btree">
+            <column name="status"/>
+            <column name="verify_after"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_impact" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - measured effect of applied fixes">
+        <column xsi:type="int" name="impact_id" unsigned="true" nullable="false" identity="true" comment="Impact ID"/>
+        <column xsi:type="int" name="action_id" unsigned="true" nullable="false" comment="Action ID"/>
+        <column xsi:type="smallint" name="window_days" unsigned="true" nullable="false" default="0"
+                comment="Days before and after the change"/>
+        <column xsi:type="varchar" name="method" nullable="false" length="16" default="did" comment="did | before_after"/>
+        <column xsi:type="decimal" name="treat_before" scale="4" precision="14" unsigned="false" nullable="false"
+                default="0" comment="Treated subjects, before"/>
+        <column xsi:type="decimal" name="treat_after" scale="4" precision="14" unsigned="false" nullable="false"
+                default="0" comment="Treated subjects, after"/>
+        <column xsi:type="decimal" name="control_before" scale="4" precision="14" unsigned="false" nullable="true"
+                comment="Control subjects, before"/>
+        <column xsi:type="decimal" name="control_after" scale="4" precision="14" unsigned="false" nullable="true"
+                comment="Control subjects, after"/>
+        <column xsi:type="decimal" name="effect" scale="4" precision="10" unsigned="false" nullable="true"
+                comment="Effect ratio, 1.0 = no change"/>
+        <column xsi:type="decimal" name="ci_low" scale="4" precision="10" unsigned="false" nullable="true"
+                comment="95% interval, low"/>
+        <column xsi:type="decimal" name="ci_high" scale="4" precision="10" unsigned="false" nullable="true"
+                comment="95% interval, high"/>
+        <column xsi:type="int" name="events" unsigned="true" nullable="false" default="0" comment="Events in both windows"/>
+        <column xsi:type="int" name="subjects_treated" unsigned="true" nullable="false" default="0"
+                comment="Treated subjects"/>
+        <column xsi:type="int" name="subjects_control" unsigned="true" nullable="false" default="0"
+                comment="Control subjects"/>
+        <column xsi:type="varchar" name="verdict" nullable="false" length="16" default="insufficient"
+                comment="helped | no_effect | worse | insufficient"/>
+        <column xsi:type="text" name="details" nullable="true" comment="Details JSON"/>
+        <column xsi:type="datetime" name="computed_at" nullable="false" comment="Computed (UTC)"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="impact_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="PANTH_AIV_IMPACT_ACTION_ID">
+            <column name="action_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="PANTH_AIV_IMPACT_ACTION_ID_PANTH_AIV_ACTION_ACTION_ID"
+                    table="panth_aiv_impact" column="action_id"
+                    referenceTable="panth_aiv_action" referenceColumn="action_id" onDelete="CASCADE"/>
+    </table>
+    <table name="panth_aiv_hourly" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - hourly series for normal levels and alerts">
+        <column xsi:type="datetime" name="hour" nullable="false" comment="UTC hour start"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="series" nullable="false" length="64"
+                comment="bot:CODE | cat:CATEGORY | src:SOURCE | bots:all | e4xx:bots | e5xx:bots | ms:bots | visits:all"/>
+        <column xsi:type="int" name="value" unsigned="true" nullable="false" default="0" comment="Count in the hour"/>
+        <column xsi:type="decimal" name="aux_num" scale="2" precision="16" unsigned="false" nullable="true"
+                comment="Extra numerator (total ms for ms:bots)"/>
+        <column xsi:type="int" name="aux_den" unsigned="true" nullable="true"
+                comment="Extra denominator (bot hits for e4xx/e5xx, timed hits for ms:bots)"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="hour"/>
+            <column name="store_id"/>
+            <column name="series"/>
+            <column name="is_simulated"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_HOURLY_SERIES_HOUR" indexType="btree">
+            <column name="series"/>
+            <column name="hour"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_model" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - versioned learned models">
+        <column xsi:type="int" name="model_id" unsigned="true" nullable="false" identity="true" comment="Model row ID"/>
+        <column xsi:type="varchar" name="model_code" nullable="false" length="32"
+                comment="baselines | hidden | readiness | effectiveness"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="int" name="version" unsigned="true" nullable="false" default="1" comment="Version per model and store"/>
+        <column xsi:type="varchar" name="status" nullable="false" length="16" default="learning"
+                comment="learning | active | retired"/>
+        <column xsi:type="mediumtext" name="params" nullable="true" comment="Learned parameters (JSON)"/>
+        <column xsi:type="text" name="metrics" nullable="true" comment="Fit quality, data points, what is still needed (JSON)"/>
+        <column xsi:type="int" name="data_points" unsigned="true" nullable="false" default="0" comment="Data points used"/>
+        <column xsi:type="int" name="needed" unsigned="true" nullable="false" default="0"
+                comment="Data points still needed before the model is used (0 when active)"/>
+        <column xsi:type="datetime" name="trained_at" nullable="true" comment="Trained (UTC)"/>
+        <column xsi:type="datetime" name="activated_at" nullable="true"
+                comment="Last time this version went active (UTC); NULL = never active, cannot be rolled back to"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="model_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="PANTH_AIV_MODEL_MODEL_CODE_STORE_ID_VERSION_IS_SIMULATED">
+            <column name="model_code"/>
+            <column name="store_id"/>
+            <column name="version"/>
+            <column name="is_simulated"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_MODEL_MODEL_CODE_STORE_ID_STATUS" indexType="btree">
+            <column name="model_code"/>
+            <column name="store_id"/>
+            <column name="status"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_baseline" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - normal level per series, ISO weekday and UTC hour">
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="series" nullable="false" length="64" comment="Series key"/>
+        <column xsi:type="smallint" name="weekday" unsigned="true" nullable="false" comment="ISO weekday 1-7"/>
+        <column xsi:type="smallint" name="hour" unsigned="true" nullable="false" comment="UTC hour 0-23"/>
+        <column xsi:type="decimal" name="median" scale="4" precision="14" unsigned="false" nullable="false" default="0"
+                comment="Median of the slot"/>
+        <column xsi:type="decimal" name="spread" scale="4" precision="14" unsigned="false" nullable="false" default="0"
+                comment="1.4826 x MAD, floored at sqrt(median)"/>
+        <column xsi:type="smallint" name="samples" unsigned="true" nullable="false" default="0" comment="Weeks in the slot"/>
+        <column xsi:type="int" name="model_version" unsigned="true" nullable="false" default="0"
+                comment="panth_aiv_model version that wrote the row (levels of the kept versions stay for Rollback)"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="store_id"/>
+            <column name="is_simulated"/>
+            <column name="model_version"/>
+            <column name="series"/>
+            <column name="weekday"/>
+            <column name="hour"/>
+        </constraint>
+    </table>
+
+    <table name="panth_aiv_series_tuning" resource="default" engine="innodb" charset="utf8mb4"
+           collation="utf8mb4_general_ci" comment="Panth AI Visibility - alert sensitivity per series and alert type">
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="series" nullable="false" length="64" comment="Series key"/>
+        <column xsi:type="varchar" name="alert_type" nullable="false" length="16" comment="Alert type"/>
+        <column xsi:type="decimal" name="sensitivity" scale="3" precision="5" unsigned="false" nullable="false"
+                default="1.000" comment="Multiplier 0.5-2.0 learned from Useful / Not useful feedback"/>
+        <column xsi:type="datetime" name="updated_at" nullable="true" comment="Updated (UTC)"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="store_id"/>
+            <column name="series"/>
+            <column name="alert_type"/>
+            <column name="is_simulated"/>
+        </constraint>
+    </table>
+
+    <table name="panth_aiv_alert" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - anomaly alerts">
+        <column xsi:type="int" name="alert_id" unsigned="true" nullable="false" identity="true" comment="Alert ID"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="series" nullable="false" length="64" comment="Series key"/>
+        <column xsi:type="varchar" name="alert_type" nullable="false" length="16"
+                comment="stopped | spike | errors | slow | visits_drop"/>
+        <column xsi:type="varchar" name="status" nullable="false" length="16" default="open"
+                comment="open | acknowledged | resolved"/>
+        <column xsi:type="decimal" name="observed" scale="4" precision="14" unsigned="false" nullable="true"
+                comment="Observed value over the window"/>
+        <column xsi:type="decimal" name="expected" scale="4" precision="14" unsigned="false" nullable="true"
+                comment="Expected value over the window"/>
+        <column xsi:type="decimal" name="expected_low" scale="4" precision="14" unsigned="false" nullable="true"
+                comment="Normal range, low"/>
+        <column xsi:type="decimal" name="expected_high" scale="4" precision="14" unsigned="false" nullable="true"
+                comment="Normal range, high"/>
+        <column xsi:type="decimal" name="p_value" scale="10" precision="12" unsigned="false" nullable="true"
+                comment="Tail probability of the observation"/>
+        <column xsi:type="smallint" name="window_hours" unsigned="true" nullable="false" default="1"
+                comment="Window in complete hours"/>
+        <column xsi:type="datetime" name="first_at" nullable="false" comment="First detected hour (UTC)"/>
+        <column xsi:type="datetime" name="last_at" nullable="false" comment="Last detected hour (UTC)"/>
+        <column xsi:type="int" name="occurrences" unsigned="true" nullable="false" default="1" comment="Detections"/>
+        <column xsi:type="smallint" name="normal_streak" unsigned="true" nullable="false" default="0"
+                comment="Consecutive normal hours since the last detection"/>
+        <column xsi:type="datetime" name="resolved_at" nullable="true" comment="Resolved (UTC)"/>
+        <column xsi:type="smallint" name="feedback" unsigned="false" nullable="true"
+                comment="1 useful, -1 not useful, NULL none"/>
+        <column xsi:type="datetime" name="feedback_at" nullable="true" comment="Feedback given (UTC)"/>
+        <column xsi:type="text" name="details" nullable="true" comment="Details JSON"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="alert_id"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_ALERT_STATUS_STORE_ID" indexType="btree">
+            <column name="status"/>
+            <column name="store_id"/>
+        </index>
+        <index referenceId="PANTH_AIV_ALERT_STORE_ID_SERIES_ALERT_TYPE_STATUS" indexType="btree">
+            <column name="store_id"/>
+            <column name="series"/>
+            <column name="alert_type"/>
+            <column name="status"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_estimate_daily" resource="default" engine="innodb" charset="utf8mb4"
+           collation="utf8mb4_general_ci" comment="Panth AI Visibility - estimated hidden AI visits per day">
+        <column xsi:type="date" name="day" nullable="false" comment="UTC day"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="source_code" nullable="false" length="32"
+                comment="all, or a source code where the hidden visits can be attributed"/>
+        <column xsi:type="int" name="confirmed" unsigned="true" nullable="false" default="0"
+                comment="Confirmed AI visits (referrer or utm) of the day"/>
+        <column xsi:type="decimal" name="estimated" scale="2" precision="12" unsigned="false" nullable="false" default="0"
+                comment="Estimated hidden AI visits (never added to confirmed)"/>
+        <column xsi:type="decimal" name="est_low" scale="2" precision="12" unsigned="false" nullable="false" default="0"
+                comment="90% range, low"/>
+        <column xsi:type="decimal" name="est_high" scale="2" precision="12" unsigned="false" nullable="false" default="0"
+                comment="90% range, high"/>
+        <column xsi:type="int" name="model_version" unsigned="true" nullable="false" default="0"
+                comment="panth_aiv_model version used"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="day"/>
+            <column name="store_id"/>
+            <column name="source_code"/>
+            <column name="is_simulated"/>
+        </constraint>
+    </table>
+
+    <table name="panth_aiv_product_score" resource="default" engine="innodb" charset="utf8mb4"
+           collation="utf8mb4_general_ci" comment="Panth AI Visibility - AI readiness score per product">
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="int" name="product_id" unsigned="true" nullable="false" comment="Product entity ID"/>
+        <column xsi:type="smallint" name="score" unsigned="true" nullable="false" default="0" comment="Score 0-100"/>
+        <column xsi:type="text" name="features" nullable="true" comment="Raw feature values (JSON)"/>
+        <column xsi:type="varchar" name="missing" nullable="true" length="255" comment="Comma list of weak feature codes"/>
+        <column xsi:type="int" name="model_version" unsigned="true" nullable="false" default="0"
+                comment="panth_aiv_model version used (0 = built-in weights)"/>
+        <column xsi:type="datetime" name="computed_at" nullable="false" comment="Computed (UTC)"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="store_id"/>
+            <column name="product_id"/>
+            <column name="is_simulated"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_PRODUCT_SCORE_STORE_ID_SCORE" indexType="btree">
+            <column name="store_id"/>
+            <column name="score"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_ip_range" resource="default" engine="innodb" charset="utf8mb4" collation="utf8mb4_general_ci"
+           comment="Panth AI Visibility - published IP ranges of AI bots">
+        <column xsi:type="int" name="range_id" unsigned="true" nullable="false" identity="true" comment="Range ID"/>
+        <column xsi:type="varchar" name="bot_code" nullable="false" length="64" comment="Bot code"/>
+        <column xsi:type="varbinary" name="ip_from" nullable="false" length="16" comment="First address (inet_pton)"/>
+        <column xsi:type="varbinary" name="ip_to" nullable="false" length="16" comment="Last address (inet_pton)"/>
+        <column xsi:type="smallint" name="family" unsigned="true" nullable="false" default="4" comment="4 or 6"/>
+        <column xsi:type="varchar" name="source_url" nullable="true" length="255" comment="List the range came from"/>
+        <column xsi:type="datetime" name="fetched_at" nullable="false" comment="List fetched (UTC)"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by tests or the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="range_id"/>
+        </constraint>
+        <index referenceId="PANTH_AIV_IP_RANGE_BOT_CODE_FAMILY_IP_FROM" indexType="btree">
+            <column name="bot_code"/>
+            <column name="family"/>
+            <column name="ip_from"/>
+        </index>
+    </table>
+
+    <table name="panth_aiv_agent_daily" resource="default" engine="innodb" charset="utf8mb4"
+           collation="utf8mb4_general_ci" comment="Panth AI Visibility - browser agent (WebMCP) tool calls per day">
+        <column xsi:type="date" name="day" nullable="false" comment="UTC day"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view ID"/>
+        <column xsi:type="varchar" name="tool" nullable="false" length="32" comment="WebMCP tool name"/>
+        <column xsi:type="int" name="calls" unsigned="true" nullable="false" default="0" comment="Tool calls"/>
+        <column xsi:type="int" name="errors" unsigned="true" nullable="false" default="0"
+                comment="Tool calls that returned an error"/>
+        <column xsi:type="int" name="sessions" unsigned="true" nullable="false" default="0"
+                comment="Agent sessions whose first call was this tool"/>
+        <column xsi:type="boolean" name="is_simulated" nullable="false" default="false" comment="Written by the simulator"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="day"/>
+            <column name="store_id"/>
+            <column name="tool"/>
+            <column name="is_simulated"/>
+        </constraint>
+    </table>
+</schema>

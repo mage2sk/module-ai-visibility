@@ -1,0 +1,68 @@
+<?php
+/**
+ * Copyright © Panth Infotech. All rights reserved.
+ *
+ * "Hidden AI traffic" dashboard card. Confirmed visits and the estimate stay in separate boxes and are
+ * never added together.
+ *
+ * @var \Panth\AiVisibility\Block\Adminhtml\Learn\HiddenTrafficCard $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$summary = $block->getSummary();
+$active = $summary['status'] === 'active';
+$covered = (int)$summary['covered_days'];
+$rangeDays = (int)$summary['range_days'];
+?>
+<section class="panth-aiv__card panth-aiv-learn panth-aiv-learn--hidden" aria-labelledby="panth-aiv-learn-hidden-title">
+    <h2 id="panth-aiv-learn-hidden-title" class="panth-aiv__h"><?= $escaper->escapeHtml(__('Hidden AI traffic')) ?></h2>
+    <p class="panth-aiv__muted"><?= $escaper->escapeHtml(__('%1. Some shoppers open a page an AI assistant showed them without any referrer. These visits cannot be confirmed, only estimated.', $block->getRangeLabel())) ?></p>
+    <div class="panth-aiv-learn__pair">
+        <div class="panth-aiv-learn__box">
+            <span class="panth-aiv__kpi-value"><?= $escaper->escapeHtml($block->formatNumber($summary['confirmed'])) ?></span>
+            <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__('Confirmed AI visits (AI referrer or utm tag)')) ?></span>
+        </div>
+        <div class="panth-aiv-learn__box panth-aiv-learn__box--estimate">
+            <?php if (!$block->isEnabled()): ?>
+                <span class="panth-aiv-learn__text"><?= $escaper->escapeHtml(__('The estimate is experimental and switched off by default. Turn it on in the configuration.')) ?></span>
+            <?php elseif (!$active): ?>
+                <span class="panth-aiv-learn__text"><?= $escaper->escapeHtml($block->getLearningText()) ?></span>
+            <?php elseif ($covered === 0): ?>
+                <span class="panth-aiv-learn__text"><?= $escaper->escapeHtml(__('No estimate for this date range. Estimates exist only for days the model has covered (up to the last 14 complete days, refreshed weekly on Monday, UTC).')) ?></span>
+            <?php elseif (isset($summary['reliable']) && !$summary['reliable']): ?>
+                <span class="panth-aiv-learn__text"><?= $escaper->escapeHtml(__('Estimate not reliable for this period: direct traffic arrives in bursts that coincide with AI fetches.')) ?></span>
+            <?php else: ?>
+                <span class="panth-aiv__kpi-value"><?= $escaper->escapeHtml(__('about %1', $block->formatNumber($summary['estimated']))) ?></span>
+                <?php if (!empty($summary['has_range'])): ?>
+                    <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__(
+                        'estimated hidden AI visits, likely %1 to %2',
+                        $block->formatNumber($summary['low']),
+                        $block->formatNumber($summary['high'])
+                    )) ?></span>
+                <?php else: ?>
+                    <?php if ($covered < 7): ?>
+                        <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__('estimated hidden AI visits; range not available for periods shorter than 7 days')) ?></span>
+                    <?php else: ?>
+                        <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__('estimated hidden AI visits; range not available for this period')) ?></span>
+                        <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__('A likely range is shown only for runs of at least 7 days inside one weekly estimate of one store view.')) ?></span>
+                    <?php endif; ?>
+                <?php endif; ?>
+                <?php if ($covered < $rangeDays): ?>
+                    <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__('The estimate covers %1 of the %2 days in this range.', $covered, $rangeDays)) ?></span>
+                <?php endif; ?>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php if ($active && $covered > 0 && $block->isEnabled() && $summary['sources'] !== [] && ($summary['reliable'] ?? true)): ?>
+        <ul class="panth-aiv-learn__sources">
+            <?php foreach ($summary['sources'] as $source): ?>
+                <li><span class="panth-aiv__label"><?= $escaper->escapeHtml($source['name']) ?></span>
+                    <span class="panth-aiv__path"><?= $escaper->escapeHtml(__(
+                        '%1 confirmed; about %2 hidden (no range per source)',
+                        $block->formatNumber($source['confirmed']),
+                        $block->formatNumber($source['estimated'])
+                    )) ?></span></li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
+    <p class="panth-aiv__path"><?= $escaper->escapeHtml(__('The estimate is never added to confirmed visits, orders or revenue anywhere in this module.')) ?></p>
+</section>

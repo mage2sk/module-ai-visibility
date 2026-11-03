@@ -1,0 +1,17 @@
+<!--
+/**
+ * Copyright © Panth Infotech. All rights reserved.
+ *
+ * AI Visibility alert email (template id panth_aivisibility_alert), sent when alerts/email_immediately is on.
+ * subject is a mail header (plain text); alert_html is a fragment built and escaped by the sender.
+ * No images, no external resources, no tracking.
+ */
+-->
+<!--@subject {{var subject|raw}} @-->
+<!--@vars {
+"var subject":"Email Subject",
+"var site_name":"Store Name",
+"var alert_html|raw":"Alert (HTML)"
+} @-->
+<p>{{var site_name}}</p>
+{{var alert_html|raw}}

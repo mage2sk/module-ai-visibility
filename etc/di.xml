@@ -1,0 +1,240 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Panth Infotech. All rights reserved.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+
+    <!-- Service contracts. -->
+    <preference for="Panth\AiVisibility\Api\BotClassifierInterface" type="Panth\AiVisibility\Service\BotClassifier"/>
+    <preference for="Panth\AiVisibility\Api\PageTypeResolverInterface" type="Panth\AiVisibility\Service\PageTypeResolver"/>
+    <preference for="Panth\AiVisibility\Api\HitWriterInterface" type="Panth\AiVisibility\Service\HitWriter"/>
+    <preference for="Panth\AiVisibility\Api\SourceClassifierInterface" type="Panth\AiVisibility\Service\SourceClassifier"/>
+    <preference for="Panth\AiVisibility\Api\AttributionCookieInterface" type="Panth\AiVisibility\Service\AttributionCookie"/>
+    <preference for="Panth\AiVisibility\Api\RollupInterface" type="Panth\AiVisibility\Service\Rollup"/>
+    <preference for="Panth\AiVisibility\Api\RelabelerInterface" type="Panth\AiVisibility\Service\Relabeler"/>
+    <preference for="Panth\AiVisibility\Api\HealthRepositoryInterface" type="Panth\AiVisibility\Service\Health\HealthRepository"/>
+
+    <!-- Recommend and verify (1.1). -->
+    <preference for="Panth\AiVisibility\Api\RecommendationEngineInterface" type="Panth\AiVisibility\Service\Recommendation\Engine"/>
+    <preference for="Panth\AiVisibility\Api\RecommendationRepositoryInterface" type="Panth\AiVisibility\Service\Recommendation\Repository"/>
+    <preference for="Panth\AiVisibility\Api\ActionLogInterface" type="Panth\AiVisibility\Service\Recommendation\ActionLog"/>
+    <preference for="Panth\AiVisibility\Api\MetricProviderInterface" type="Panth\AiVisibility\Service\Verification\MetricProvider"/>
+    <preference for="Panth\AiVisibility\Api\ImpactCalculatorInterface" type="Panth\AiVisibility\Service\Verification\ImpactCalculator"/>
+
+    <!-- Learn (1.2). -->
+    <preference for="Panth\AiVisibility\Api\ModelStoreInterface" type="Panth\AiVisibility\Service\Learning\ModelStore"/>
+    <preference for="Panth\AiVisibility\Api\HourlyRollupInterface" type="Panth\AiVisibility\Service\Learning\HourlyRollup"/>
+    <preference for="Panth\AiVisibility\Api\BaselineLearnerInterface" type="Panth\AiVisibility\Service\Learning\BaselineLearner"/>
+    <preference for="Panth\AiVisibility\Api\BaselineProviderInterface" type="Panth\AiVisibility\Service\Learning\BaselineProvider"/>
+    <preference for="Panth\AiVisibility\Api\AlertDetectorInterface" type="Panth\AiVisibility\Service\Learning\AlertDetector"/>
+    <preference for="Panth\AiVisibility\Api\AlertRepositoryInterface" type="Panth\AiVisibility\Service\Learning\AlertRepository"/>
+    <preference for="Panth\AiVisibility\Api\HiddenTrafficEstimatorInterface" type="Panth\AiVisibility\Service\Learning\HiddenTrafficEstimator"/>
+    <preference for="Panth\AiVisibility\Api\ProbableAiInterface" type="Panth\AiVisibility\Service\Learning\ProbableAi"/>
+    <preference for="Panth\AiVisibility\Api\ProductFeatureExtractorInterface" type="Panth\AiVisibility\Service\Readiness\FeatureExtractor"/>
+    <preference for="Panth\AiVisibility\Api\ReadinessModelInterface" type="Panth\AiVisibility\Service\Readiness\ReadinessModel"/>
+    <preference for="Panth\AiVisibility\Api\EffectivenessInterface" type="Panth\AiVisibility\Service\Learning\Effectiveness"/>
+    <preference for="Panth\AiVisibility\Api\AutoActionRunnerInterface" type="Panth\AiVisibility\Service\AutoAction\Runner"/>
+    <preference for="Panth\AiVisibility\Api\IpListUpdaterInterface" type="Panth\AiVisibility\Service\IpVerify\ListUpdater"/>
+    <preference for="Panth\AiVisibility\Api\IpVerifierInterface" type="Panth\AiVisibility\Service\IpVerify\Verifier"/>
+
+    <!--
+        Safe auto-actions (item name = rule code). Each action only runs when the global kill switch
+        auto_actions/enabled is on, its rule is selected in auto_actions/rules and isAvailable() is true.
+    -->
+    <type name="Panth\AiVisibility\Service\AutoAction\Runner">
+        <arguments>
+            <argument name="actions" xsi:type="array">
+                <item name="never_crawled_products" xsi:type="object">Panth\AiVisibility\Service\AutoAction\IndexNowAction</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!--
+        The ten starter rules (item name = rule code). Other modules can add
+        their own rules by adding items to this argument.
+    -->
+    <type name="Panth\AiVisibility\Service\Recommendation\Engine">
+        <arguments>
+            <argument name="rules" xsi:type="array">
+                <item name="robots_blocks_ai_search" xsi:type="object">Panth\AiVisibility\Service\Recommendation\Rule\RobotsBlocksAiSearch</item>
+                <item name="bot_404" xsi:type="object">Panth\AiVisibility\Service\Recommendation\Rule\Bot404</item>
+                <item name="bot_errors_or_slow" xsi:type="object">Panth\AiVisibility\Service\Recommendation\Rule\BotErrorsOrSlow</item>
+                <item name="never_crawled_products" xsi:type="object">Panth\AiVisibility\Service\Recommendation\Rule\NeverCrawledProducts</item>
+                <item name="live_answers_no_sales" xsi:type="object">Panth\AiVisibility\Service\Recommendation\Rule\LiveAnswersNoSales</item>
+                <item name="thin_content_ai_read" xsi:type="object">Panth\AiVisibility\Service\Recommendation\Rule\ThinContentAiRead</item>
+                <item name="llms_not_served" xsi:type="object">Panth\AiVisibility\Service\Recommendation\Rule\LlmsNotServed</item>
+                <item name="parameter_crawl_waste" xsi:type="object">Panth\AiVisibility\Service\Recommendation\Rule\ParameterCrawlWaste</item>
+                <item name="ai_visitors_out_of_stock" xsi:type="object">Panth\AiVisibility\Service\Recommendation\Rule\AiVisitorsOutOfStock</item>
+                <item name="discovery_backlog" xsi:type="object">Panth\AiVisibility\Service\Recommendation\Rule\DiscoveryBacklog</item>
+                <item name="spoofed_bots" xsi:type="object">Panth\AiVisibility\Service\Recommendation\Rule\SpoofedBots</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!--
+        TrackRequest runs on every storefront response (including full page
+        cache hits). Human visitors must only pay for the in-memory
+        User-Agent checks, so the database writer is a Proxy and is only
+        constructed when a bot hit is actually recorded.
+    -->
+    <type name="Panth\AiVisibility\Observer\TrackRequest">
+        <arguments>
+            <argument name="hitWriter" xsi:type="object">Panth\AiVisibility\Api\HitWriterInterface\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Panth\AiVisibility\Observer\AttributeOrder">
+        <arguments>
+            <argument name="attributionCookie" xsi:type="object">Panth\AiVisibility\Api\AttributionCookieInterface\Proxy</argument>
+        </arguments>
+    </type>
+
+    <!-- Data-health self-checks, run hourly by cron and on demand from the dashboard. -->
+    <type name="Panth\AiVisibility\Service\Health\HealthRunner">
+        <arguments>
+            <argument name="checks" xsi:type="array">
+                <item name="pageCache" xsi:type="object">Panth\AiVisibility\Service\Health\PageCacheCheck</item>
+                <item name="cron" xsi:type="object">Panth\AiVisibility\Service\Health\CronCheck</item>
+                <item name="collector" xsi:type="object">Panth\AiVisibility\Service\Health\CollectorCheck</item>
+                <item name="consent" xsi:type="object">Panth\AiVisibility\Service\Health\ConsentCheck</item>
+                <item name="tableSize" xsi:type="object">Panth\AiVisibility\Service\Health\TableSizeCheck</item>
+                <item name="logImport" xsi:type="object">Panth\AiVisibility\Service\Health\LogImportCheck</item>
+                <item name="tracking" xsi:type="object">Panth\AiVisibility\Service\Health\TrackingCheck</item>
+                <item name="ipLists" xsi:type="object">Panth\AiVisibility\Service\Health\IpListsCheck</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!--
+        Console commands: panth:aivisibility:rollup, panth:aivisibility:import-logs,
+        panth:aivisibility:simulate, panth:aivisibility:recommend, panth:aivisibility:verify,
+        panth:aivisibility:email, and (1.2) panth:aivisibility:learn, panth:aivisibility:alerts,
+        panth:aivisibility:auto, panth:aivisibility:ip-lists, panth:aivisibility:model.
+    -->
+    <type name="Magento\Framework\Console\CommandList">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="panth_aiv_learn" xsi:type="object">Panth\AiVisibility\Console\Command\LearnCommand</item>
+                <item name="panth_aiv_alerts" xsi:type="object">Panth\AiVisibility\Console\Command\AlertsCommand</item>
+                <item name="panth_aiv_auto" xsi:type="object">Panth\AiVisibility\Console\Command\AutoCommand</item>
+                <item name="panth_aiv_ip_lists" xsi:type="object">Panth\AiVisibility\Console\Command\IpListsCommand</item>
+                <item name="panth_aiv_model" xsi:type="object">Panth\AiVisibility\Console\Command\ModelCommand</item>
+                <item name="panth_aiv_rollup" xsi:type="object">Panth\AiVisibility\Console\Command\RollupCommand</item>
+                <item name="panth_aiv_import_logs" xsi:type="object">Panth\AiVisibility\Console\Command\ImportLogsCommand</item>
+                <item name="panth_aiv_simulate" xsi:type="object">Panth\AiVisibility\Console\Command\SimulateCommand</item>
+                <item name="panth_aiv_recommend" xsi:type="object">Panth\AiVisibility\Console\Command\RecommendCommand</item>
+                <item name="panth_aiv_verify" xsi:type="object">Panth\AiVisibility\Console\Command\VerifyCommand</item>
+                <item name="panth_aiv_email" xsi:type="object">Panth\AiVisibility\Console\Command\EmailCommand</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!--
+        Commands are constructed on every bin/magento call (also during
+        setup:install / setup:upgrade, before the tables exist), so their
+        heavy services are Proxies.
+    -->
+    <type name="Panth\AiVisibility\Console\Command\RollupCommand">
+        <arguments>
+            <argument name="rollup" xsi:type="object">Panth\AiVisibility\Api\RollupInterface\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Panth\AiVisibility\Console\Command\ImportLogsCommand">
+        <arguments>
+            <argument name="importer" xsi:type="object">Panth\AiVisibility\Service\LogImport\LogImporter\Proxy</argument>
+        </arguments>
+    </type>
+    <!-- The log import rolls up every day it added hits to (the rollup cron only covers today and yesterday). -->
+    <type name="Panth\AiVisibility\Service\LogImport\LogImporter">
+        <arguments>
+            <argument name="rollup" xsi:type="object">Panth\AiVisibility\Api\RollupInterface</argument>
+        </arguments>
+    </type>
+    <!-- Optional constructor argument (null in older callers): bound here so the retention cron prunes old model versions. -->
+    <type name="Panth\AiVisibility\Service\Retention">
+        <arguments>
+            <argument name="modelStore" xsi:type="object">Panth\AiVisibility\Api\ModelStoreInterface</argument>
+        </arguments>
+    </type>
+    <type name="Panth\AiVisibility\Cron\Discovery">
+        <arguments>
+            <argument name="candidates" xsi:type="object">Panth\AiVisibility\Service\Discovery\CandidateRepository</argument>
+        </arguments>
+    </type>
+    <type name="Panth\AiVisibility\Console\Command\SimulateCommand">
+        <arguments>
+            <argument name="simulator" xsi:type="object">Panth\AiVisibility\Service\Simulator\Simulator\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Panth\AiVisibility\Console\Command\RecommendCommand">
+        <arguments>
+            <argument name="engine" xsi:type="object">Panth\AiVisibility\Api\RecommendationEngineInterface\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Panth\AiVisibility\Console\Command\VerifyCommand">
+        <arguments>
+            <argument name="calculator" xsi:type="object">Panth\AiVisibility\Api\ImpactCalculatorInterface\Proxy</argument>
+            <argument name="config" xsi:type="object">Panth\AiVisibility\Model\Config\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Panth\AiVisibility\Console\Command\EmailCommand">
+        <arguments>
+            <argument name="sender" xsi:type="object">Panth\AiVisibility\Service\Email\WeeklySummarySender\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Panth\AiVisibility\Console\Command\LearnCommand">
+        <arguments>
+            <argument name="baselines" xsi:type="object">Panth\AiVisibility\Api\BaselineLearnerInterface\Proxy</argument>
+            <argument name="hidden" xsi:type="object">Panth\AiVisibility\Api\HiddenTrafficEstimatorInterface\Proxy</argument>
+            <argument name="readiness" xsi:type="object">Panth\AiVisibility\Api\ReadinessModelInterface\Proxy</argument>
+            <argument name="effectiveness" xsi:type="object">Panth\AiVisibility\Api\EffectivenessInterface\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Panth\AiVisibility\Console\Command\AlertsCommand">
+        <arguments>
+            <argument name="detector" xsi:type="object">Panth\AiVisibility\Api\AlertDetectorInterface\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Panth\AiVisibility\Service\Learning\AlertDetector">
+        <arguments>
+            <argument name="locks" xsi:type="object">Magento\Framework\Lock\LockManagerInterface</argument>
+        </arguments>
+    </type>
+    <type name="Panth\AiVisibility\Console\Command\AutoCommand">
+        <arguments>
+            <argument name="runner" xsi:type="object">Panth\AiVisibility\Api\AutoActionRunnerInterface\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Panth\AiVisibility\Console\Command\IpListsCommand">
+        <arguments>
+            <argument name="updater" xsi:type="object">Panth\AiVisibility\Api\IpListUpdaterInterface\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Panth\AiVisibility\Console\Command\ModelCommand">
+        <arguments>
+            <argument name="models" xsi:type="object">Panth\AiVisibility\Api\ModelStoreInterface\Proxy</argument>
+            <argument name="effects" xsi:type="object">Panth\AiVisibility\Service\Learning\ModelChangeEffects\Proxy</argument>
+        </arguments>
+    </type>
+
+    <!--
+        Admin listing (Crawler Log). Plain table collection without
+        a resource model: SearchResult reads mainTable through ResourceConnection
+        and uses identifierName as the row id.
+    -->
+    <virtualType name="PanthAivHitGridCollection" type="Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult">
+        <arguments>
+            <argument name="mainTable" xsi:type="string">panth_aiv_hit</argument>
+            <argument name="identifierName" xsi:type="string">hit_id</argument>
+        </arguments>
+    </virtualType>
+    <type name="Magento\Framework\View\Element\UiComponent\DataProvider\CollectionFactory">
+        <arguments>
+            <argument name="collections" xsi:type="array">
+                <item name="panth_aivisibility_hit_listing_data_source" xsi:type="string">PanthAivHitGridCollection</item>
+            </argument>
+        </arguments>
+    </type>
+</config>

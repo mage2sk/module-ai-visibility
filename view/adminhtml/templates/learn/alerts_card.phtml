@@ -1,0 +1,37 @@
+<?php
+/**
+ * Copyright © Panth Infotech. All rights reserved.
+ *
+ * "Alerts" dashboard card. Series names and bot names are stored data: everything is escaped.
+ *
+ * @var \Panth\AiVisibility\Block\Adminhtml\Learn\AlertsCard $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$presenter = $block->getPresenter();
+$counts = $block->getCounts();
+$open = $block->getOpenAlerts();
+$openCount = (int)$counts['open'] + (int)$counts['acknowledged'];
+?>
+<section class="panth-aiv__card panth-aiv-learn panth-aiv-learn--alerts" aria-labelledby="panth-aiv-learn-alerts-title">
+    <h2 id="panth-aiv-learn-alerts-title" class="panth-aiv__h"><?= $escaper->escapeHtml(__('Alerts')) ?></h2>
+    <div class="panth-aiv-learn__figure">
+        <span class="panth-aiv__kpi-value<?= (int)$counts['open'] > 0 ? ' panth-aiv__bad' : '' ?>"><?= (int)$counts['open'] ?></span>
+        <span class="panth-aiv__kpi-label"><?= $escaper->escapeHtml(__('open alerts, %1 acknowledged', (int)$counts['acknowledged'])) ?></span>
+    </div>
+    <?php if ($open === []): ?>
+        <?php $reason = $block->getQuietReason(); ?>
+        <p class="panth-aiv__muted"><?= $escaper->escapeHtml($reason !== '' ? $reason : __('Nothing unusual. Bot traffic, errors, speed and AI visits are within their normal levels.')) ?></p>
+    <?php else: ?>
+        <ul class="panth-aiv-learn__alerts">
+            <?php foreach ($open as $alert): ?>
+                <li>
+                    <span class="panth-aiv__label"><?= $escaper->escapeHtml($presenter->alertTitle($alert)) ?></span>
+                    <span class="panth-aiv__path"><?= $escaper->escapeHtml($presenter->alertSentence($alert)) ?></span>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
+    <a class="action-default" href="<?= $escaper->escapeUrl($block->getAlertsUrl()) ?>"><?= $escaper->escapeHtml(
+        $openCount > 0 ? __('Open Alerts (%1)', $openCount) : __('Open Alerts')
+    ) ?></a>
+</section>

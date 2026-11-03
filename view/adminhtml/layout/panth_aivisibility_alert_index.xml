@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Panth Infotech. All rights reserved.
+ *
+ * Alerts page: block panth_aiv.alerts (list, acknowledge, Useful / Not useful) inside container panth_aiv.alerts_page.
+ */
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <head>
+        <css src="Panth_AiVisibility::css/dashboard.css"/>
+    </head>
+    <body>
+        <referenceContainer name="content">
+            <container name="panth_aiv.alerts_page" htmlTag="div" htmlClass="panth-aiv panth-aiv--alerts">
+                <block class="Panth\AiVisibility\Block\Adminhtml\Alerts"
+                       name="panth_aiv.alerts"
+                       template="Panth_AiVisibility::alert/index.phtml"/>
+            </container>
+        </referenceContainer>
+    </body>
+</page>

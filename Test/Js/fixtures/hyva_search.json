@@ -1,0 +1,71 @@
+{
+ "data": {
+  "products": {
+   "items": [
+    {
+     "__typename": "SimpleProduct",
+     "uid": "MTQ=",
+     "sku": "24-WB04",
+     "name": "Push It Messenger Bag",
+     "url_key": "push-it-messenger-bag",
+     "url_suffix": ".html",
+     "stock_status": "IN_STOCK",
+     "price_range": {
+      "minimum_price": {
+       "final_price": {
+        "value": 45,
+        "currency": "USD"
+       }
+      }
+     },
+     "small_image": {
+      "url": "https://hyva.test/media/catalog/product/cache/74c1057f7991b4edb2bc7bdaa94de933/w/b/wb04-blue-0.jpg",
+      "label": "Image"
+     }
+    },
+    {
+     "__typename": "SimpleProduct",
+     "uid": "MjE1Mw==",
+     "sku": "sample-sale-rule-2",
+     "name": "Weekend Bag",
+     "url_key": "sample-sale-rule-2",
+     "url_suffix": ".html",
+     "stock_status": "IN_STOCK",
+     "price_range": {
+      "minimum_price": {
+       "final_price": {
+        "value": 59.5,
+        "currency": "USD"
+       }
+      }
+     },
+     "small_image": {
+      "url": "https://hyva.test/media/catalog/product/cache/74c1057f7991b4edb2bc7bdaa94de933/g/3/g3b_ug04-bk-0_1.jpg",
+      "label": "Weekend Bag"
+     }
+    },
+    {
+     "__typename": "SimpleProduct",
+     "uid": "MjE2Nw==",
+     "sku": "SAMPLE-XMLSM-1",
+     "name": "Duffle Bag",
+     "url_key": "sample-xml-sitemap-product",
+     "url_suffix": ".html",
+     "stock_status": "IN_STOCK",
+     "price_range": {
+      "minimum_price": {
+       "final_price": {
+        "value": 29,
+        "currency": "USD"
+       }
+      }
+     },
+     "small_image": {
+      "url": "https://hyva.test/media/catalog/product/cache/74c1057f7991b4edb2bc7bdaa94de933/m/b/mb01-blue-0.jpg",
+      "label": "Duffle Bag"
+     }
+    }
+   ]
+  }
+ }
+}

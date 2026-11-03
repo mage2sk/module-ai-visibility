@@ -1,0 +1,125 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Panth Infotech. All rights reserved.
+ *
+ * Safe defaults: crawler and visit tracking are on, discovery is on,
+ * access log import is off until an admin lists the log files.
+ * Recommendations and fix verification are on (they only read store data
+ * and write their own tables); the weekly summary email is off until an
+ * admin switches it on and enters recipients.
+ *
+ * Learning (1.2): normal levels, alerts, the hidden AI traffic estimate, readiness scores and
+ * verdict-ranked recommendations are on; they only read store data and write their own tables.
+ * Auto-actions (global kill switch) and bot IP verification (the only outbound request of the
+ * module) are off until an admin switches them on.
+ *
+ * WebMCP (1.3, experimental): shop tools for browser AI agents are off. When an admin switches them on,
+ * only the read tools are selected (search, product details, cart); adding to the cart must be selected
+ * on purpose. No outbound request: the tools only call this store.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <panth_aivisibility>
+            <general>
+                <enabled>1</enabled>
+                <track_crawlers>1</track_crawlers>
+                <track_visits>1</track_visits>
+                <attribution_window_days>30</attribution_window_days>
+                <attribution_model>first</attribution_model>
+            </general>
+            <bots>
+                <discovery_enabled>1</discovery_enabled>
+                <custom_patterns></custom_patterns>
+                <raw_daily_cap>200000</raw_daily_cap>
+            </bots>
+            <sources>
+                <custom_hosts></custom_hosts>
+                <custom_utm></custom_utm>
+            </sources>
+            <collector>
+                <rate_limit_per_minute>20</rate_limit_per_minute>
+                <landing_sample_rate>25</landing_sample_rate>
+            </collector>
+            <privacy>
+                <respect_cookie_consent>1</respect_cookie_consent>
+                <hit_retention_days>14</hit_retention_days>
+                <raw_visit_retention_days>30</raw_visit_retention_days>
+                <landing_retention_days>30</landing_retention_days>
+                <daily_retention_months>13</daily_retention_months>
+            </privacy>
+            <log_import>
+                <enabled>0</enabled>
+                <files></files>
+                <max_lines_per_run>200000</max_lines_per_run>
+            </log_import>
+            <recommendations>
+                <enabled>1</enabled>
+                <min_volume>20</min_volume>
+                <max_open>50</max_open>
+            </recommendations>
+            <verify>
+                <window_days>14</window_days>
+                <min_events>30</min_events>
+                <max_controls>50</max_controls>
+            </verify>
+            <email>
+                <enabled>0</enabled>
+                <recipients></recipients>
+                <sender>general</sender>
+                <weekday>1</weekday>
+                <hour>7</hour>
+            </email>
+            <learning>
+                <enabled>1</enabled>
+                <baseline_weeks>8</baseline_weeks>
+                <min_weeks>3</min_weeks>
+            </learning>
+            <alerts>
+                <enabled>1</enabled>
+                <sensitivity>1.0</sensitivity>
+                <email_immediately>0</email_immediately>
+                <email_throttle_hours>24</email_throttle_hours>
+            </alerts>
+            <hidden>
+                <enabled>0</enabled>
+                <min_confirmed>30</min_confirmed>
+                <probable_threshold>80</probable_threshold>
+            </hidden>
+            <readiness>
+                <enabled>1</enabled>
+                <min_products>200</min_products>
+                <min_visible>30</min_visible>
+                <max_weekly_change>0.05</max_weekly_change>
+            </readiness>
+            <ranking>
+                <learn_from_verdicts>1</learn_from_verdicts>
+            </ranking>
+            <auto_actions>
+                <enabled>0</enabled>
+                <rules></rules>
+                <daily_limit>100</daily_limit>
+            </auto_actions>
+            <ip_verification>
+                <enabled>0</enabled>
+                <sources>gptbot | https://openai.com/gptbot.json
+oai_searchbot | https://openai.com/searchbot.json
+chatgpt_user | https://openai.com/chatgpt-user.json
+perplexitybot | https://www.perplexity.ai/perplexitybot.json
+perplexity_user | https://www.perplexity.ai/perplexity-user.json
+applebot | https://search.developer.apple.com/applebot.json
+ccbot | https://index.commoncrawl.org/ccbot.json</sources>
+                <stale_days>7</stale_days>
+            </ip_verification>
+            <webmcp>
+                <enabled>0</enabled>
+                <tools>search_products,get_product,get_cart</tools>
+                <max_results>10</max_results>
+                <origin_trial_token></origin_trial_token>
+                <track_calls>1</track_calls>
+            </webmcp>
+        </panth_aivisibility>
+    </default>
+</config>

@@ -1,0 +1,32 @@
+{
+ "data": {
+  "products": {
+   "items": [
+    {
+     "__typename": "BundleProduct",
+     "uid": "NDU=",
+     "sku": "24-WG080",
+     "name": "Sprite Yoga Companion Kit",
+     "url_key": "sprite-yoga-companion-kit",
+     "url_suffix": ".html",
+     "stock_status": "IN_STOCK",
+     "price_range": {
+      "minimum_price": {
+       "final_price": {
+        "value": 61,
+        "currency": "USD"
+       }
+      }
+     },
+     "small_image": {
+      "url": "https://luma.test/media/catalog/product/cache/74c1057f7991b4edb2bc7bdaa94de933/l/u/luma-yoga-kit-2.jpg",
+      "label": "Sprite Yoga Companion Kit"
+     },
+     "short_description": {
+      "html": ""
+     }
+    }
+   ]
+  }
+ }
+}

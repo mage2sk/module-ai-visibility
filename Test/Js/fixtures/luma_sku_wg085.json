@@ -1,0 +1,32 @@
+{
+ "data": {
+  "products": {
+   "items": [
+    {
+     "__typename": "GroupedProduct",
+     "uid": "NDY=",
+     "sku": "24-WG085_Group",
+     "name": "Set of Sprite Yoga Straps",
+     "url_key": "set-of-sprite-yoga-straps",
+     "url_suffix": ".html",
+     "stock_status": "IN_STOCK",
+     "price_range": {
+      "minimum_price": {
+       "final_price": {
+        "value": 14,
+        "currency": "USD"
+       }
+      }
+     },
+     "small_image": {
+      "url": "https://luma.test/media/catalog/product/cache/74c1057f7991b4edb2bc7bdaa94de933/l/u/luma-yoga-strap-set.jpg",
+      "label": "Set of Sprite Yoga Straps"
+     },
+     "short_description": {
+      "html": ""
+     }
+    }
+   ]
+  }
+ }
+}

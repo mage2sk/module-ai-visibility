@@ -1,0 +1,80 @@
+{
+ "data": {
+  "products": {
+   "items": [
+    {
+     "__typename": "ConfigurableProduct",
+     "uid": "NjI=",
+     "sku": "MH01",
+     "name": "Chaz Kangeroo Hoodie",
+     "url_key": "chaz-kangeroo-hoodie",
+     "url_suffix": ".html",
+     "stock_status": "IN_STOCK",
+     "price_range": {
+      "minimum_price": {
+       "final_price": {
+        "value": 52,
+        "currency": "USD"
+       }
+      }
+     },
+     "small_image": {
+      "url": "https://hyva.test/media/catalog/product/cache/74c1057f7991b4edb2bc7bdaa94de933/m/h/mh01-gray_main_1.jpg",
+      "label": "Chaz Kangeroo Hoodie"
+     },
+     "short_description": {
+      "html": ""
+     },
+     "configurable_options": [
+      {
+       "attribute_uid": "OTM=",
+       "attribute_code": "color",
+       "label": "Color",
+       "values": [
+        {
+         "value_index": 49,
+         "label": "Black"
+        },
+        {
+         "value_index": 52,
+         "label": "Gray"
+        },
+        {
+         "value_index": 56,
+         "label": "Orange"
+        }
+       ]
+      },
+      {
+       "attribute_uid": "MTQ2",
+       "attribute_code": "size",
+       "label": "Size",
+       "values": [
+        {
+         "value_index": 166,
+         "label": "XS"
+        },
+        {
+         "value_index": 167,
+         "label": "S"
+        },
+        {
+         "value_index": 168,
+         "label": "M"
+        },
+        {
+         "value_index": 169,
+         "label": "L"
+        },
+        {
+         "value_index": 170,
+         "label": "XL"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

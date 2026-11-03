@@ -1,0 +1,89 @@
+<?php
+/**
+ * Copyright © Panth Infotech. All rights reserved.
+ *
+ * AI Readiness page. Product names are catalog data: everything is escaped.
+ *
+ * @var \Panth\AiVisibility\Block\Adminhtml\Readiness $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$rows = $block->getPageRows();
+$page = $block->getPage();
+$storeId = $block->getModelStoreId();
+$status = $block->getModelStatus();
+?>
+<div class="panth-aiv panth-aiv-ready">
+    <p class="panth-aiv-rec__intro"><?= $escaper->escapeHtml(__('Each product gets a score from 0 to 100 for how well it is prepared for AI assistants: description, structured data, images, reviews, stock, speed and more. Products with the lowest scores are listed first, with what they miss.')) ?></p>
+
+    <div class="panth-aiv__filters">
+        <?php if ($block->hasManyStores()): ?>
+            <form class="panth-aiv-rec__filter" method="get" action="<?= $escaper->escapeUrl($block->getFilterUrl()) ?>">
+                <div class="panth-aiv__field">
+                    <label for="panth-aiv-ready-store"><?= $escaper->escapeHtml(__('Store view')) ?></label>
+                    <select id="panth-aiv-ready-store" name="store" class="admin__control-select">
+                        <?php foreach ($block->getStoreOptions() as $id => $label): ?>
+                            <option value="<?= (int)$id ?>"<?= $storeId === (int)$id ? ' selected' : '' ?>><?= $escaper->escapeHtml($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="panth-aiv__field panth-aiv__field--action">
+                    <button type="submit" class="action-secondary"><?= $escaper->escapeHtml(__('Show')) ?></button>
+                </div>
+            </form>
+        <?php endif; ?>
+        <?php if ($rows !== []): ?>
+            <a class="action-default" href="<?= $escaper->escapeUrl($block->getExportUrl()) ?>"><?= $escaper->escapeHtml(__('Download CSV')) ?></a>
+        <?php endif; ?>
+        <p class="panth-aiv__range"><?= $escaper->escapeHtml($status['text']) ?></p>
+    </div>
+
+    <?= /* @noEscape */ $block->getWhatMattersHtml() ?>
+
+    <section class="panth-aiv__card" aria-labelledby="panth-aiv-ready-title">
+        <h2 id="panth-aiv-ready-title" class="panth-aiv__h"><?= $escaper->escapeHtml(__('Lowest-scoring products')) ?></h2>
+        <?php if ($rows === []): ?>
+            <p><?= $escaper->escapeHtml($page > 1 ? __('No more products.') : __('No product scores yet.')) ?></p>
+            <?php if ($page === 1): ?>
+                <p class="panth-aiv__muted"><?= $escaper->escapeHtml(__('Scores are computed every week (Monday, UTC) for enabled, visible products. Run bin/magento panth:aivisibility:learn --model=readiness to compute them now.')) ?></p>
+            <?php endif; ?>
+        <?php else: ?>
+            <table class="data-grid panth-aiv__table">
+                <thead><tr>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Product')) ?></th>
+                    <th class="data-grid-th panth-aiv__num" scope="col"><?= $escaper->escapeHtml(__('Score')) ?></th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Missing or weak')) ?></th>
+                </tr></thead>
+                <tbody>
+                <?php foreach ($rows as $row): ?>
+                    <tr>
+                        <td>
+                            <?php if ($row['edit_url'] !== ''): ?>
+                                <a class="panth-aiv__label" href="<?= $escaper->escapeUrl($row['edit_url']) ?>"><?= $escaper->escapeHtml($row['name']) ?></a>
+                            <?php else: ?>
+                                <span class="panth-aiv__label"><?= $escaper->escapeHtml($row['name']) ?></span>
+                            <?php endif; ?>
+                            <span class="panth-aiv__path"><?= $escaper->escapeHtml(__('ID %1', (int)$row['product_id'])) ?></span>
+                        </td>
+                        <td class="panth-aiv__num">
+                            <span class="panth-aiv-ready__score<?= $row['score'] < 40 ? ' panth-aiv__bad' : '' ?>"><?= (int)$row['score'] ?></span>
+                            <meter min="0" max="100" value="<?= (int)$row['score'] ?>" title="<?= $escaper->escapeHtmlAttr(__('Score %1 of 100', (int)$row['score'])) ?>"><?= (int)$row['score'] ?></meter>
+                        </td>
+                        <td><?= $escaper->escapeHtml($row['missing'] === [] ? __('Nothing missing') : implode(', ', $row['missing'])) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+        <?php if ($page > 1 || $block->hasNextPage()): ?>
+            <p class="panth-aiv-ready__pager">
+                <?php if ($page > 1): ?>
+                    <a href="<?= $escaper->escapeUrl($block->getPageUrl($page - 1)) ?>"><?= $escaper->escapeHtml(__('Previous')) ?></a>
+                <?php endif; ?>
+                <span class="panth-aiv__muted"><?= $escaper->escapeHtml(__('Page %1', $page)) ?></span>
+                <?php if ($block->hasNextPage()): ?>
+                    <a href="<?= $escaper->escapeUrl($block->getPageUrl($page + 1)) ?>"><?= $escaper->escapeHtml(__('Next')) ?></a>
+                <?php endif; ?>
+            </p>
+        <?php endif; ?>
+    </section>
+</div>

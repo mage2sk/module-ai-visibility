@@ -1,0 +1,10 @@
+{
+ "errors": [
+  {
+   "message": "Requested store is not found (nosuchstore)",
+   "extensions": {
+    "category": "graphql-input"
+   }
+  }
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "data": {
+  "products": {
+   "items": [
+    {
+     "__typename": "SimpleProduct",
+     "uid": "MTQ=",
+     "sku": "24-WB04",
+     "name": "Push It Messenger Bag",
+     "url_key": "push-it-messenger-bag",
+     "url_suffix": ".html",
+     "stock_status": "IN_STOCK",
+     "price_range": {
+      "minimum_price": {
+       "final_price": {
+        "value": 45,
+        "currency": "USD"
+       }
+      }
+     },
+     "small_image": {
+      "url": "https://hyva.test/media/catalog/product/cache/74c1057f7991b4edb2bc7bdaa94de933/w/b/wb04-blue-0.jpg",
+      "label": "Image"
+     },
+     "short_description": {
+      "html": ""
+     }
+    }
+   ]
+  }
+ }
+}

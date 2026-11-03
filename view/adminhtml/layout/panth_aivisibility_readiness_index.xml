@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Panth Infotech. All rights reserved.
+ *
+ * AI Readiness page: block panth_aiv.readiness (lowest scores, missing features, CSV link) inside container
+ * panth_aiv.readiness_page, with the "What matters on your store" card as its child.
+ */
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <head>
+        <css src="Panth_AiVisibility::css/dashboard.css"/>
+        <css src="Panth_AiVisibility::css/recommendations.css"/>
+    </head>
+    <body>
+        <referenceContainer name="content">
+            <container name="panth_aiv.readiness_page" htmlTag="div" htmlClass="panth-aiv panth-aiv--readiness">
+                <block class="Panth\AiVisibility\Block\Adminhtml\Readiness"
+                       name="panth_aiv.readiness"
+                       template="Panth_AiVisibility::readiness/index.phtml">
+                    <block class="Panth\AiVisibility\Block\Adminhtml\Learn\WhatMattersCard"
+                           name="panth_aiv.readiness_what_matters"
+                           as="what_matters"
+                           template="Panth_AiVisibility::learn/what_matters_card.phtml">
+                        <arguments>
+                            <argument name="hide_page_link" xsi:type="boolean">true</argument>
+                        </arguments>
+                    </block>
+                </block>
+            </container>
+        </referenceContainer>
+    </body>
+</page>

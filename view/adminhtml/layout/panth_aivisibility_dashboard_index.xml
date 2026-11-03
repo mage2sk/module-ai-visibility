@@ -1,0 +1,67 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Panth Infotech. All rights reserved.
+ */
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <update handle="panth_aivisibility_dashboard_export_links"/>
+    <head>
+        <css src="Panth_AiVisibility::css/dashboard.css"/>
+    </head>
+    <body>
+        <referenceContainer name="content">
+            <block class="Panth\AiVisibility\Block\Adminhtml\Dashboard"
+                   name="panth_aiv.dashboard"
+                   template="Panth_AiVisibility::dashboard/index.phtml">
+                <block class="Panth\AiVisibility\Block\Adminhtml\HealthCard"
+                       name="panth_aiv.health_card"
+                       as="health_card"
+                       template="Panth_AiVisibility::health/card.phtml"/>
+                <!--
+                    Recommend and verify cards (1.1), rendered by dashboard/index.phtml through
+                    getChildHtml('loop_cards'). The container prints nothing while both cards are empty.
+                -->
+                <container name="panth_aiv.loop_cards" as="loop_cards" htmlTag="div" htmlClass="panth-aiv__loop">
+                    <block class="Panth\AiVisibility\Block\Adminhtml\RecommendationsCard"
+                           name="panth_aiv.recommendations_card"
+                           as="recommendations_card"
+                           template="Panth_AiVisibility::recommendation/card.phtml"/>
+                    <block class="Panth\AiVisibility\Block\Adminhtml\VerdictsCard"
+                           name="panth_aiv.verdicts_card"
+                           as="verdicts_card"
+                           template="Panth_AiVisibility::recommendation/verdicts_card.phtml"/>
+                </container>
+                <!--
+                    Learn cards (1.2), rendered by dashboard/index.phtml through getChildHtml('learn_cards'):
+                    learning status (Reset / Roll back), alerts, hidden AI traffic (kept apart from confirmed
+                    numbers) and what matters on the store. The alerts card prints nothing without its ACL.
+                -->
+                <container name="panth_aiv.learn_cards" as="learn_cards" htmlTag="div" htmlClass="panth-aiv__learn">
+                    <block class="Panth\AiVisibility\Block\Adminhtml\Learn\LearningStatus"
+                           name="panth_aiv.learning_status"
+                           as="learning_status"
+                           template="Panth_AiVisibility::learn/learning_status.phtml"/>
+                    <block class="Panth\AiVisibility\Block\Adminhtml\Learn\AlertsCard"
+                           name="panth_aiv.alerts_card"
+                           as="alerts_card"
+                           template="Panth_AiVisibility::learn/alerts_card.phtml"/>
+                    <block class="Panth\AiVisibility\Block\Adminhtml\Learn\HiddenTrafficCard"
+                           name="panth_aiv.hidden_traffic_card"
+                           as="hidden_traffic_card"
+                           template="Panth_AiVisibility::learn/hidden_traffic_card.phtml"/>
+                    <block class="Panth\AiVisibility\Block\Adminhtml\Learn\WhatMattersCard"
+                           name="panth_aiv.what_matters_card"
+                           as="what_matters_card"
+                           template="Panth_AiVisibility::learn/what_matters_card.phtml"/>
+                    <!-- Browser agents (WebMCP, 1.3, experimental): status, tool calls, agent sessions, add-to-carts and WebMCP orders; explains the feature while it is off. -->
+                    <block class="Panth\AiVisibility\Block\Adminhtml\WebmcpCard"
+                           name="panth_aiv.webmcp_card"
+                           as="webmcp_card"
+                           template="Panth_AiVisibility::webmcp/card.phtml"/>
+                </container>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

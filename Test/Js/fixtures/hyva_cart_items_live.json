@@ -1,0 +1,78 @@
+{
+ "cart": {
+  "summary_count": 2,
+  "subtotalAmount": "97.0000",
+  "subtotal": "<span class=\"price\">$97.00</span>",
+  "possible_onepage_checkout": true,
+  "items": [
+   {
+    "product_type": "configurable",
+    "options": [
+     {
+      "label": "Color",
+      "value": "Black",
+      "option_id": 93,
+      "option_value": "49"
+     },
+     {
+      "label": "Size",
+      "value": "M",
+      "option_id": 146,
+      "option_value": "168"
+     }
+    ],
+    "qty": 1,
+    "item_id": "3096",
+    "configure_url": "https://hyva.test/checkout/cart/configure/id/3096/product_id/62/",
+    "is_visible_in_site_visibility": true,
+    "product_id": "62",
+    "product_name": "Chaz Kangeroo Hoodie",
+    "product_sku": "MH01-M-Black",
+    "product_url": "https://hyva.test/chaz-kangeroo-hoodie.html",
+    "product_has_url": true,
+    "product_price": "\n\n    <span class=\"price-excluding-tax\" data-label=\"Excl.&#x20;Tax\">\n            <span class=\"minicart-price\">\n            <span class=\"price\">$52.00</span>        </span>\n\n        </span>\n",
+    "product_price_value": "52.0000",
+    "product_image": {
+     "src": "https://hyva.test/media/catalog/product/cache/033f609347571ebd72d8644cf9057fec/m/h/mh01-gray_main_1.jpg",
+     "alt": "Chaz Kangeroo Hoodie - Default Store View",
+     "width": 78,
+     "height": 78
+    },
+    "canApplyMsrp": false,
+    "message": ""
+   },
+   {
+    "product_type": "simple",
+    "options": [],
+    "qty": 1,
+    "item_id": "3095",
+    "configure_url": "https://hyva.test/checkout/cart/configure/id/3095/product_id/14/",
+    "is_visible_in_site_visibility": true,
+    "product_id": "14",
+    "product_name": "Push It Messenger Bag",
+    "product_sku": "24-WB04",
+    "product_url": "https://hyva.test/push-it-messenger-bag.html",
+    "product_has_url": true,
+    "product_price": "\n\n    <span class=\"price-excluding-tax\" data-label=\"Excl.&#x20;Tax\">\n            <span class=\"minicart-price\">\n            <span class=\"price\">$45.00</span>        </span>\n\n        </span>\n",
+    "product_price_value": "45.0000",
+    "product_image": {
+     "src": "https://hyva.test/media/catalog/product/cache/033f609347571ebd72d8644cf9057fec/w/b/wb04-blue-0.jpg",
+     "alt": "Push It Messenger Bag - Default Store View",
+     "width": 78,
+     "height": 78
+    },
+    "canApplyMsrp": false,
+    "message": ""
+   }
+  ],
+  "extra_actions": "",
+  "isGuestCheckoutAllowed": true,
+  "website_id": "1",
+  "storeId": "1",
+  "cartId": "SENTINEL-CART-ID",
+  "storeViewCode": "default",
+  "subtotal_incl_tax": "<span class=\"price\">$97.00</span>",
+  "subtotal_excl_tax": "<span class=\"price\">$97.00</span>",
+  "data_id": 1793683988
+ }
+}
