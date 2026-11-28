@@ -10,6 +10,10 @@ Version 1.3 adds an experimental, off-by-default feature for AI assistants built
 
 Everything is measured and stored inside the Magento database. The module sends no data to third-party services. Its only outbound request is the optional, off-by-default download of the IP lists that AI companies publish for their bots (see Bot IP Verification).
 
+Product page: [kishansavaliya.com/magento-2-ai-visibility.html](https://kishansavaliya.com/magento-2-ai-visibility.html)
+
+Built by [Kishan Savaliya](https://kishansavaliya.com/about). Need it installed or customised, or need other Magento 2 work? [Hire me](https://kishansavaliya.com/hire-me).
+
 ## Features
 
 - **AI crawler tracking.** 22 built-in AI bots from OpenAI, Anthropic, Perplexity, Meta, Amazon, Apple, DuckDuckGo, Mistral, You.com, ByteDance, Common Crawl, Cohere and Diffbot (for example GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, Amazonbot, Applebot, Bytespider, CCBot). Each hit is stored with bot, company, category, store view, page type (product, category, CMS, other), path, HTTP status and response time.
@@ -455,7 +459,7 @@ The configuration rows under `panth_aivisibility/` in `core_config_data` are lef
 ## Support
 
 - Website: [kishansavaliya.com](https://kishansavaliya.com)
-- Contact form: [kishansavaliya.com/contact](https://kishansavaliya.com/contact)
+- Contact: [kishansavaliya.com/contact](https://kishansavaliya.com/contact)
 - Email: kishansavaliyakb@gmail.com
 
 ## License
