@@ -462,6 +462,10 @@ The configuration rows under `panth_aivisibility/` in `core_config_data` are lef
 - Contact: [kishansavaliya.com/contact](https://kishansavaliya.com/contact)
 - Email: kishansavaliyakb@gmail.com
 
+## Community
+
+Join [CTRL + ALT + AI](https://discord.gg/jkpZJfQGYP), a free Discord community to share prompts, compare AI tools, and learn from real experiments with agents and automation.
+
 ## License
 
 Free and open source under the MIT License. See [LICENSE.txt](LICENSE.txt).
