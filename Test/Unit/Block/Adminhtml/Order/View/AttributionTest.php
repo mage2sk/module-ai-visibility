@@ -282,7 +282,6 @@ class AttributionTest extends TestCase
         $block = $this->block();
         $this->assertSame('', trim($this->render($block)));
         $method = new \ReflectionMethod(Attribution::class, '_toHtml');
-        $method->setAccessible(true);
         $this->assertSame('', $method->invoke($block));
     }
 
