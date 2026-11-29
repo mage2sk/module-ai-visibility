@@ -459,7 +459,7 @@ The configuration rows under `panth_aivisibility/` in `core_config_data` are lef
 ## Support
 
 - Website: [kishansavaliya.com](https://kishansavaliya.com)
-- Contact: [kishansavaliya.com/contact](https://kishansavaliya.com/contact)
+- Discord: [discord.gg/jkpZJfQGYP](https://discord.gg/jkpZJfQGYP)
 - Email: kishansavaliyakb@gmail.com
 
 ## Community
