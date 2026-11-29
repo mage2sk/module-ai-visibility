@@ -104,7 +104,6 @@ trait RecommendationContextTrait
     {
         $this->assertSame('Panth_AiVisibility::recommendations', $controller::ADMIN_RESOURCE);
         $method = new \ReflectionMethod($controller, '_isAllowed');
-        $method->setAccessible(true);
         $this->assertTrue($method->invoke($controller));
         $this->assertSame(['Panth_AiVisibility::recommendations'], $this->aclChecks);
     }

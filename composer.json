@@ -2,7 +2,7 @@
     "name": "mage2kishan/module-ai-visibility",
     "description": "Panth AI Visibility - analytics for Magento 2 that counts AI crawler requests (including full page cache hits), detects shoppers arriving from AI assistants and attributes their orders, with an admin dashboard and insights, discovery of unknown bots, data-health checks and an access log importer for Varnish and CDN stores.",
     "type": "magento2-module",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "license": "MIT",
     "keywords": [
         "magento2",

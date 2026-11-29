@@ -81,7 +81,6 @@ class V11PipelineTest extends TestCase
             $this->config = $config;
         }, $calculator, ImpactCalculator::class)();
         $method = new \ReflectionMethod(ImpactCalculator::class, 'expiredSource');
-        $method->setAccessible(true);
 
         $today = gmmktime(0, 0, 0, 10, 30, 2026);
         // window 56: applied 2026-09-03, before window starts 2026-07-09 (113 days ago)

@@ -80,14 +80,12 @@ trait RecommendationFixtureTrait
     {
         $escaper = new Escaper();
         $ref = new \ReflectionProperty(Escaper::class, 'escaper');
-        $ref->setAccessible(true);
         $ref->setValue($escaper, new \Magento\Framework\ZendEscaper());
         // Without this, escapeHtmlAttr() asks the global object manager for the inline translator, so the
         // result would depend on which test ran before.
         $inline = $this->createStub(\Magento\Framework\Translate\InlineInterface::class);
         $inline->method('isAllowed')->willReturn(false);
         $translate = new \ReflectionProperty(Escaper::class, 'translateInline');
-        $translate->setAccessible(true);
         $translate->setValue($escaper, $inline);
         return $escaper;
     }
@@ -293,7 +291,6 @@ trait RecommendationFixtureTrait
     private function callProtected(object $object, string $method)
     {
         $ref = new \ReflectionMethod($object, $method);
-        $ref->setAccessible(true);
         return $ref->invoke($object);
     }
 
